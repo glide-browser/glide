@@ -11,4 +11,16 @@ typeCheckingMode = "strict"
 extraPaths = [
   "engine/build/",
   "engine/python/mozbuild/",
+  "engine/testing/marionette/client/",
+  "engine/testing/marionette/harness/",
 ]
+
+# the marionette harness is untyped, and `self.marionette` is reset to `None` in `tearDown()`
+[[tool.pyright.executionEnvironments]]
+root = "src/glide/browser/base/content/test/marionette"
+reportUnknownMemberType = false
+reportUnknownArgumentType = false
+reportUnknownLambdaType = false
+reportUnknownVariableType = false
+reportUnknownParameterType = false
+reportOptionalMemberAccess = false
