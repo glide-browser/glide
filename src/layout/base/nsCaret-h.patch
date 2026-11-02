@@ -1,8 +1,8 @@
 diff --git a/layout/base/nsCaret.h b/layout/base/nsCaret.h
-index 686bc9daa0f4d568c3972a1746c9f7b2e1922f6a..192186685da61989ea71c51475583b0c1a9b6bde 100644
+index 2fb643a9dd31282c5ef7c0a03124887369259f56..69b9a920a9c96aecefce38c78963f8e5bc8a3c7d 100644
 --- a/layout/base/nsCaret.h
 +++ b/layout/base/nsCaret.h
-@@ -46,6 +46,28 @@ class nsCaret final : public nsISelectionListener {
+@@ -44,6 +44,28 @@ class nsCaret final : public nsISelectionListener {
  
    using CaretAssociationHint = mozilla::CaretAssociationHint;
  
@@ -31,7 +31,7 @@ index 686bc9daa0f4d568c3972a1746c9f7b2e1922f6a..192186685da61989ea71c51475583b0c
    nsresult Init(mozilla::PresShell*);
    void Terminate();
  
-@@ -97,6 +119,16 @@ class nsCaret final : public nsISelectionListener {
+@@ -95,6 +117,27 @@ class nsCaret final : public nsISelectionListener {
     **/
    void SetCaretPosition(nsINode* aNode, int32_t aOffset);
  
@@ -43,12 +43,23 @@ index 686bc9daa0f4d568c3972a1746c9f7b2e1922f6a..192186685da61989ea71c51475583b0c
 +   * preference callbacks.
 +   */
 +  void GlideCaretStyleChangedCallbackInternal();
++
++  /**
++   * The `GlideCaretStyle` that carets in the given pres context should render
++   * with.
++   *
++   * `glide.caret.style` is a single app-wide pref that tracks the mode of the
++   * most recently changed browser window, but Glide modes only exist in browser
++   * windows. Carets in other chrome windows, e.g. the Library, render with the
++   * default line style.
++   */
++  static int32_t GlideCaretStyleFor(nsPresContext* aPresContext);
 +  // glide-injection-end
 +
    /**
     * Schedule a repaint for the frame where the caret would appear.
     * Does not check visibility etc.
-@@ -125,8 +157,14 @@ class nsCaret final : public nsISelectionListener {
+@@ -123,8 +166,14 @@ class nsCaret final : public nsISelectionListener {
     * A simple wrapper around GetGeometry. Does not take any caret state into
     * account other than the current selection.
     */
@@ -65,7 +76,7 @@ index 686bc9daa0f4d568c3972a1746c9f7b2e1922f6a..192186685da61989ea71c51475583b0c
    }
  
    /** PaintCaret
-@@ -164,11 +202,17 @@ class nsCaret final : public nsISelectionListener {
+@@ -160,11 +209,17 @@ class nsCaret final : public nsISelectionListener {
     * This rect does not include any extra decorations for bidi.
     * @param aRect must be non-null
     */

@@ -26,6 +26,7 @@ padding: 0.3em;
 - Bumped Firefox from 162.0b5 to 163.0b7
 - Some parts of the UI now use Firefox's Nova styling, as Firefox is completely removing the old styling
 - Fixed Glide switching to `normal` mode while you're typing just after moving focus out of a page, e.g. to the address bar, the find bar, another tab or the other side of a split view
+- [Fixed](https://github.com/glide-browser/glide/discussions/376) text fields in other windows, e.g. the Library search field, rendering a block caret instead of a line caret
 
 # 0.1.67a
 

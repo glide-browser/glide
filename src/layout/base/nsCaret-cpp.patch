@@ -1,8 +1,8 @@
 diff --git a/layout/base/nsCaret.cpp b/layout/base/nsCaret.cpp
-index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e8cbf1a29 100644
+index e61e4ba19c878addcd8e6e514200bb7d5cac778e..08e92f33f63474b616cca48d7e9ba6ea2d3821d9 100644
 --- a/layout/base/nsCaret.cpp
 +++ b/layout/base/nsCaret.cpp
-@@ -11,11 +11,13 @@
+@@ -11,20 +11,28 @@
  #include "SelectionMovementUtils.h"
  #include "gfxUtils.h"
  #include "mozilla/CaretAssociationHint.h"
@@ -13,18 +13,33 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
  #include "mozilla/ScrollContainerFrame.h"
  #include "mozilla/StaticPrefs_bidi.h"
 +#include "mozilla/StaticPrefs_glide.h"
++#include "mozilla/dom/BrowsingContext.h"
++#include "mozilla/dom/CanonicalBrowsingContext.h"
  #include "mozilla/dom/CharacterDataBuffer.h"
++#include "mozilla/dom/Document.h"
++#include "mozilla/dom/Element.h"
  #include "mozilla/dom/Selection.h"
  #include "mozilla/gfx/2D.h"
-@@ -23,6 +25,7 @@
+ #include "mozilla/intl/BidiEmbeddingLevel.h"
  #include "nsBlockFrame.h"
  #include "nsCOMPtr.h"
  #include "nsContentUtils.h"
 +#include "nsCoord.h"
  #include "nsFontMetrics.h"
  #include "nsFrameSelection.h"
++#include "nsGkAtoms.h"
  #include "nsIBidiKeyboard.h"
-@@ -52,6 +55,23 @@ nsCaret::nsCaret() = default;
+ #include "nsIContent.h"
+ #include "nsIFrame.h"
+@@ -35,6 +43,7 @@
+ #include "nsMenuPopupFrame.h"
+ #include "nsPresContext.h"
+ #include "nsTextFrame.h"
++#include "nsXULAppAPI.h"
+ #include "nsXULPopupManager.h"
+ 
+ using namespace mozilla;
+@@ -52,6 +61,52 @@ nsCaret::nsCaret() = default;
  
  nsCaret::~nsCaret() { StopBlinking(); }
  
@@ -43,12 +58,41 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
 +  ResetBlinking();
 +  SchedulePaint();
 +}
++
++/* static */
++int32_t nsCaret::GlideCaretStyleFor(nsPresContext* aPresContext) {
++  const int32_t modeStyle = StaticPrefs::glide_caret_style();
++
++  // Content processes can't see which window they're displayed in, but with very
++  // few exceptions, e.g. extension panels in a detached DevTools window, it's a
++  // browser window.
++  if (!XRE_IsParentProcess()) {
++    return modeStyle;
++  }
++
++  Document* doc = aPresContext ? aPresContext->Document() : nullptr;
++  BrowsingContext* bc = doc ? doc->GetBrowsingContext() : nullptr;
++  if (!bc) {
++    return modeStyle;
++  }
++
++  // Only a window's root document has a `windowtype`, so walk up to it from the
++  // caret's document, e.g. from `about:preferences` up to `browser.xhtml`.
++  Document* windowDoc =
++      bc->Canonical()->TopCrossChromeBoundary()->GetExtantDocument();
++  Element* root = windowDoc ? windowDoc->GetRootElement() : nullptr;
++  const bool isBrowserWindow =
++      root && root->AttrValueIs(kNameSpaceID_None, nsGkAtoms::windowtype,
++                                u"navigator:browser"_ns, eCaseMatters);
++  return isBrowserWindow ? modeStyle
++                         : UnderlyingValue(glide::GlideCaretStyle::Line);
++}
 +// glide-injection-end
 +
  nsresult nsCaret::Init(PresShell* aPresShell) {
    NS_ENSURE_ARG(aPresShell);
  
-@@ -61,6 +81,11 @@ nsresult nsCaret::Init(PresShell* aPresShell) {
+@@ -61,6 +116,11 @@ nsresult nsCaret::Init(PresShell* aPresShell) {
      return NS_ERROR_FAILURE;
    }
  
@@ -60,7 +104,7 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
    selection->AddSelectionListener(this);
    mDomSelectionWeak = selection;
    UpdateHiddenDuringSelection();
-@@ -94,6 +119,69 @@ nsCaret::Metrics nsCaret::ComputeMetrics(nsIFrame* aFrame, int32_t aOffset,
+@@ -94,6 +154,69 @@ nsCaret::Metrics nsCaret::ComputeMetrics(nsIFrame* aFrame, int32_t aOffset,
        nsPresContext::CSSPixelsToAppUnits(
            LookAndFeel::GetInt(LookAndFeel::IntID::CaretWidth, 1));
  
@@ -76,7 +120,7 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
 +  // Note this is also used for the underline caret rendering as that needs to
 +  // be based off of the character width as well.
 +  StripAtomic<RelaxedAtomicInt32> glideCaretStyle =
-+      StaticPrefs::glide_caret_style();
++      GlideCaretStyleFor(aFrame->PresContext());
 +  if (StaticPrefs::glide_vimcaret() &&
 +      (glide::shouldRenderBlockCaret(glideCaretStyle) ||
 +       glide::shouldRenderUnderlineCaret(glideCaretStyle))) {
@@ -130,7 +174,7 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
    if (DrawCJKCaret(aFrame, aOffset)) {
      caretWidth += nsPresContext::CSSPixelsToAppUnits(1);
    }
-@@ -117,6 +205,11 @@ void nsCaret::Terminate() {
+@@ -117,6 +240,11 @@ void nsCaret::Terminate() {
    StopBlinking();
    mBlinkTimer = nullptr;
  
@@ -142,7 +186,7 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
    // unregiser ourselves as a selection listener
    if (mDomSelectionWeak) {
      mDomSelectionWeak->RemoveSelectionListener(this);
-@@ -232,7 +325,11 @@ static nsPoint AdjustRectForClipping(const nsRect& aRect, nsIFrame* aFrame,
+@@ -232,7 +360,11 @@ static nsPoint AdjustRectForClipping(const nsRect& aRect, nsIFrame* aFrame,
  
  /* static */
  nsRect nsCaret::GetGeometryForFrame(nsIFrame* aFrame, int32_t aFrameOffset,
@@ -155,13 +199,13 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
    nsPoint framePos(0, 0);
    nsRect rect;
    nsresult rv = aFrame->GetPointFromOffset(aFrameOffset, &framePos);
-@@ -278,6 +375,17 @@ nsRect nsCaret::GetGeometryForFrame(nsIFrame* aFrame, int32_t aFrameOffset,
+@@ -278,6 +410,17 @@ nsRect nsCaret::GetGeometryForFrame(nsIFrame* aFrame, int32_t aFrameOffset,
      }
    }
  
 +  // glide-injection-start
 +  StripAtomic<RelaxedAtomicInt32> glideCaretStyle =
-+      StaticPrefs::glide_caret_style();
++      GlideCaretStyleFor(aFrame->PresContext());
 +  if (positioning == GeometryPositioning::Visual &&
 +      StaticPrefs::glide_vimcaret() &&
 +      (glide::shouldRenderBlockCaret(glideCaretStyle) ||
@@ -173,7 +217,7 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
    // on RTL frames the right edge of mCaretRect must be equal to framePos
    if (aFrame->StyleVisibility()->mDirection == StyleDirection::Rtl) {
      inlineOffset -= caretMetrics.mCaretWidth;
-@@ -291,10 +399,29 @@ nsRect nsCaret::GetGeometryForFrame(nsIFrame* aFrame, int32_t aFrameOffset,
+@@ -291,10 +434,29 @@ nsRect nsCaret::GetGeometryForFrame(nsIFrame* aFrame, int32_t aFrameOffset,
      framePos.y = caretBlockAxisMetrics.mOffset;
    }
  
@@ -207,7 +251,7 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
  
    rect.MoveBy(AdjustRectForClipping(rect, aFrame, vertical));
    if (aBidiIndicatorSize) {
-@@ -338,11 +465,19 @@ CaretFrameData nsCaret::GetFrameAndOffset(const CaretPosition& aPosition) {
+@@ -338,11 +500,19 @@ CaretFrameData nsCaret::GetFrameAndOffset(const CaretPosition& aPosition) {
  }
  
  /* static */
@@ -229,13 +273,13 @@ index e61e4ba19c878addcd8e6e514200bb7d5cac778e..051ea4a32c1bbb48782930792318d13e
    }
    return data.mFrame;
  }
-@@ -599,7 +734,12 @@ void nsCaret::ResetBlinking() {
+@@ -599,7 +769,12 @@ void nsCaret::ResetBlinking() {
    }
  
    const int32_t oldBlinkTime = mBlinkTime;
 -  mBlinkTime = LookAndFeel::CaretBlinkTime();
-+  StripAtomic<RelaxedAtomicInt32> glideCaretStyle =
-+      StaticPrefs::glide_caret_style();
++  StripAtomic<RelaxedAtomicInt32> glideCaretStyle = GlideCaretStyleFor(
++      mDomSelectionWeak ? mDomSelectionWeak->GetPresContext() : nullptr);
 +  auto mBlinkTime = glide::shouldRenderBlockCaret(glideCaretStyle) ||
 +                            glide::shouldRenderUnderlineCaret(glideCaretStyle)
 +                        ? 0

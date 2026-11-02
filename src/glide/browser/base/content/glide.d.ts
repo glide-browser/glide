@@ -1121,6 +1121,9 @@ declare global {
        * ```typescript
        * glide.modes.register('leap', { caret: 'line', switch_mode_on_focus: false })
        * ```
+       *
+       * The `caret` style is only used in browser windows, other windows such as
+       * the Library always render the default line caret.
        */
       register<Mode extends keyof GlideModes>(
         mode: Mode,

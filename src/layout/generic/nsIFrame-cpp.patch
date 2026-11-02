@@ -1,18 +1,19 @@
 diff --git a/layout/generic/nsIFrame.cpp b/layout/generic/nsIFrame.cpp
-index e13628eccc51f0e81fc1404b061840d816502757..87b094648e1cd3d94095cade6a4265145f31b85b 100644
+index b85a76437c360626cfb51083418ae75c9c6cba5f..25aa68af2966d3b28c6611c5ca6580f6682d1ca7 100644
 --- a/layout/generic/nsIFrame.cpp
 +++ b/layout/generic/nsIFrame.cpp
-@@ -6,6 +6,9 @@
+@@ -4,6 +4,10 @@
  
  /* base class of all rendering objects */
  
 +#include "mozilla/Glide.h"
 +#include "mozilla/StaticPrefs_glide.h"
++#include "nsCaret.h"
 +
  #include "nsIFrame.h"
  
  #include <stdarg.h>
-@@ -2642,7 +2645,19 @@ void nsIFrame::DisplayCaret(nsDisplayListBuilder* aBuilder,
+@@ -2749,7 +2753,20 @@ void nsIFrame::DisplayCaret(nsDisplayListBuilder* aBuilder,
  }
  
  nscolor nsIFrame::GetCaretColorAt(int32_t aOffset) {
@@ -22,7 +23,8 @@ index e13628eccc51f0e81fc1404b061840d816502757..87b094648e1cd3d94095cade6a426514
 +  // If in block caret mode, override the caret colour so that
 +  // the underlying character can be visible by always using using
 +  // an alpha.
-+  StripAtomic<RelaxedAtomicInt32> glideCaretStyle = StaticPrefs::glide_caret_style();
++  StripAtomic<RelaxedAtomicInt32> glideCaretStyle =
++      nsCaret::GlideCaretStyleFor(PresContext());
 +  if (StaticPrefs::glide_vimcaret() && glide::shouldRenderBlockCaret(glideCaretStyle)) {
 +    auto color = sRGBColor::FromABGR(baseColor);
 +    color.a = 0.5;

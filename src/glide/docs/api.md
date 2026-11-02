@@ -1351,6 +1351,9 @@ glide.modes.register("leap", {
 });
 ```
 
+The `caret` style is only used in browser windows, other windows such as
+the Library always render the default line caret.
+
 {% api-heading id="glide.modes.list" %}
 glide.modes.list(): GlideMode[]
 {% /api-heading %}
