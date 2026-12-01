@@ -129,6 +129,35 @@ test("removes the changes from a deleted patch", async () => {
   expect(await read_engine_file(FILE)).toBe(ORIGINAL);
 });
 
+test("applies patches when the engine isn't a git repository", async () => {
+  await commit_upstream({ [FILE]: ORIGINAL });
+  await create_patch(FILE, ORIGINAL.replace("two\n", "two (glide)\n"));
+  await remove_engine_git();
+
+  expect(await patch()).toEqual([]);
+  expect(await read_engine_file(FILE)).toBe(ORIGINAL.replace("two\n", "two (glide)\n"));
+});
+
+test("re-applying a patch when the engine isn't a git repository doesn't change anything", async () => {
+  await commit_upstream({ [FILE]: ORIGINAL });
+  await create_patch(FILE, ORIGINAL.replace("two\n", "two (glide)\n"));
+  await remove_engine_git();
+
+  expect(await patch()).toEqual([]);
+  expect(await patch()).toEqual([]);
+  expect(await read_engine_file(FILE)).toBe(ORIGINAL.replace("two\n", "two (glide)\n"));
+});
+
+test("reports a patch that no longer applies when the engine isn't a git repository", async () => {
+  await commit_upstream({ [FILE]: ORIGINAL });
+  await create_patch(FILE, ORIGINAL.replace("two\n", "two (glide)\n"));
+  await commit_upstream({ [FILE]: ORIGINAL.replace("two\n", "two (upstream)\n") });
+  await remove_engine_git();
+
+  expect(await patch()).toEqual([`src/${FILE}.patch`]);
+  expect(await read_engine_file(FILE)).toBe(ORIGINAL.replace("two\n", "two (upstream)\n"));
+});
+
 function lines(...lines: string[]): string {
   return lines.join("\n") + "\n";
 }
@@ -161,6 +190,13 @@ async function commit_upstream(files: Record<string, string>) {
   }
   await git("add", "--all");
   await git("commit", "--quiet", "--message", "upstream");
+}
+
+/**
+ * Leave just the engine files, like extracting a Firefox source tarball would.
+ */
+async function remove_engine_git() {
+  await fs.rm(Path.join(ENGINE_DIR, ".git"), { recursive: true });
 }
 
 /**

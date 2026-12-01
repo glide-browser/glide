@@ -63,9 +63,11 @@ export async function apply_git_patches(ctx: Context, patch_args: string[]) {
   // Files that don't match have been edited since, e.g. changes that haven't been exported yet, so they're
   // left alone and handled by reverting the patch below.
   const state_path = await get_patch_state_path();
-  for (const [file, hash] of Object.entries(await read_patch_state(state_path))) {
-    if (await hash_engine_file(file) === hash) {
-      await restore_engine_file(file);
+  if (state_path) {
+    for (const [file, hash] of Object.entries(await read_patch_state(state_path))) {
+      if (await hash_engine_file(file) === hash) {
+        await restore_engine_file(file);
+      }
     }
   }
 
@@ -81,7 +83,7 @@ export async function apply_git_patches(ctx: Context, patch_args: string[]) {
     const relative_path = Path.relative(ROOT_DIR, Path.join(entry.parentPath, entry.name));
     const files = await get_patch_files(path);
 
-    if (await is_modified(files)) {
+    if (!state_path || await is_modified(files)) {
       await execa("git", ["apply", "-R", ...patch_args, path], { cwd: ENGINE_DIR }).catch(() => null);
     }
 
@@ -100,6 +102,10 @@ export async function apply_git_patches(ctx: Context, patch_args: string[]) {
     }
   }
 
+  if (!state_path) {
+    return;
+  }
+
   const state: PatchState = {};
   for (const file of patched_files) {
     if (!failed_files.has(file)) {
@@ -114,7 +120,15 @@ export async function apply_git_patches(ctx: Context, patch_args: string[]) {
  */
 type PatchState = Record<string, string | null>;
 
-async function get_patch_state_path(): Promise<string> {
+/**
+ * Returns `null` if the engine isn't a git repository, e.g. when packagers extract it from a Firefox source
+ * tarball, as there's no commit to restore files from.
+ */
+async function get_patch_state_path(): Promise<string | null> {
+  if (!(await exists(Path.join(ENGINE_DIR, ".git")))) {
+    return null;
+  }
+
   const { stdout } = await execa("git", ["rev-parse", "--git-path", "glide-patched-files.json"], { cwd: ENGINE_DIR });
   return Path.resolve(ENGINE_DIR, stdout.trim());
 }
