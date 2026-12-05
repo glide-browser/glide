@@ -550,6 +550,12 @@ function _parseNativeModifiers(aModifiers: any, aWindow?: Window & typeof global
  */
 function synthesizeNativeKey(aKeyboardLayout: any, aNativeKeyCode: any, aModifiers: any, aChars: any, aUnmodifiedChars: any, aCallback: any, aWindow?: Window & typeof globalThis): boolean;
 /**
+ * Check whether 106 keyboard layout for Japanese is loaded or not.
+ * If this returns false, synthesizeNativeKey cannot work with JIS
+ * keyboard layout.
+ */
+function isJapanese106KeyboardDriverLoaded(): boolean;
+/**
  * Indicate that an event with an original target of aExpectedTarget and
  * a type of aExpectedEvent is expected to be fired, or not expected to
  * be fired.

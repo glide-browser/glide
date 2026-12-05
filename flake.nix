@@ -77,14 +77,14 @@
           doCheck = false;
         });
 
-        # Firefox requires NSS >= 3.133, but nixpkgs only has 3.124 at the time of writing.
+        # Firefox requires NSS >= 3.134, but nixpkgs only has 3.124 at the time of writing.
         nss_latest = pkgs.nss_latest.overrideAttrs (old: rec {
-          version = "3.133";
+          version = "3.134";
           src = pkgs.fetchFromGitHub {
             owner = "nss-dev";
             repo = "nss";
             rev = "NSS_${lib.replaceStrings ["."] ["_"] version}_RTM";
-            hash = "sha256-WPKNBJvMhoiMbs75qNkzhni57LBEuDamEuQ20HYh75I=";
+            hash = "sha256-xTAKUzXyPcuLiDZxIixd0/WOaH785MAS6CaypZonM08=";
           };
           postPatch = (old.postPatch or "") + ''
             sed -i '/^generate_pkg_config$/d' build.sh
