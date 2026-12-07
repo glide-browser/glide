@@ -23,7 +23,7 @@ padding: 0.3em;
 
 ## Changes {% id="0.1.67a-changes" %}
 
-- Bumped Firefox from 161.0b5 to 162.0b4
+- Bumped Firefox from 161.0b5 to 162.0b5
 
 # 0.1.66a
 
