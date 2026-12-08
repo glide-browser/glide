@@ -24,6 +24,7 @@ padding: 0.3em;
 ## Changes {% id="0.1.67a-changes" %}
 
 - Bumped Firefox from 161.0b5 to 162.0b5
+- Removed the empty space that Firefox 162 adds before the first tab in tiled windows on Linux
 
 # 0.1.66a
 
