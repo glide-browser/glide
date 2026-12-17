@@ -1,8 +1,17 @@
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 91d9c0d57f142492c591fb2cd8792bd969c54c0b..1d089a33c7ce6ea817b6ff326576b0d8df7022ec 100644
+index cf1a2392c553c747f75a01560f615b240a572831..cb6fe3f7a1d0af27878631ed0872736093536dd0 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -3624,3 +3624,5 @@ pref("distribution.mozillaonline.ignore", true);
+@@ -2301,7 +2301,7 @@ pref("browser.aboutwelcome.experimentsGate.minDisplayMs", 3000);
+ pref("browser.aboutwelcome.experimentsGate.maxDisplayMs", 8000);
+ 
+ // Global Nova redesign enabled pref
+-pref("browser.nova.enabled", true, locked);
++pref("browser.nova.enabled", true);
+ 
+ // Disable singleProfile messaging mitigation (Bug 1963213) for multiProfile feature users
+ pref("messaging-system.profile.singleProfileMessaging.disable", true);
+@@ -3994,3 +3994,5 @@ pref("distribution.mozillaonline.ignore", true);
  #ifdef XP_MACOSX
    pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif

@@ -57,7 +57,7 @@ export class ExcmdsCompletionSource implements GlideCompletionSource {
     const suggested: string[] = [];
     for (const notification of gNotificationBox.allNotifications) {
       const cmd = notification
-        ?.querySelectorAll("button.notification-button")
+        ?.querySelectorAll(".notification-button")
         ?.[0]
         ?.getAttribute("label");
       if (cmd && cmd[0] == ":") {

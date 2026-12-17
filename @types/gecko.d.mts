@@ -47,7 +47,7 @@ declare type _AddonManager =
 interface AddonManager extends _AddonManager {}
 
 declare type TypedJSONFile<Data> =
-  & Omit<InstanceType<typeof import("../engine/toolkit/modules/JSONFile.sys.mjs")["JSONFile"]>, "data">
+  & Omit<InstanceType<typeof import("../src/glide/generated/toolkit/modules/JSONFile.sys.d.mts").JSONFile>, "data">
   & { data: Data };
 
 /**
@@ -366,7 +366,8 @@ declare namespace MockedExports {
       typeof import("../src/glide/browser/base/content/GlideTestUtils.sys.mts");
     "resource://testing-common/fast-check.mjs": typeof import("fast-check");
 
-    "resource://gre/modules/JSONFile.sys.mjs": typeof import("../engine/toolkit/modules/JSONFile.sys.mjs");
+    "resource://gre/modules/JSONFile.sys.mjs":
+      typeof import("../src/glide/generated/toolkit/modules/JSONFile.sys.d.mts");
     "resource://gre/modules/FileUtils.sys.mjs": typeof import("../engine/toolkit/modules/FileUtils.sys.mjs");
     "resource://gre/modules/Extension.sys.mjs":
       typeof import("../engine/toolkit/components/extensions/Extension.sys.mjs");
@@ -407,6 +408,8 @@ declare namespace MockedExports {
       typeof import("../engine/toolkit/components/search/SearchService.sys.mjs");
     "moz-src:///toolkit/components/search/SearchUtils.sys.mjs":
       typeof import("../engine/toolkit/components/search/SearchUtils.sys.mjs");
+    "resource://services-settings/remote-settings.sys.mjs":
+      typeof import("../engine/services/settings/remote-settings.sys.mjs");
     "moz-src:///browser/components/gemini/dist/GeminiProtocolHandler.sys.mjs":
       typeof import("../src/browser/components/gemini/GeminiProtocolHandler.sys.mts");
   }

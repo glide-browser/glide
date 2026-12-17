@@ -19,19 +19,45 @@ padding: 0.3em;
 
 # Changelog
 
+# 0.1.68a
+
+## Changes {% id="0.1.68a-changes" %}
+
+# 0.1.67a
+
+## Changes {% id="0.1.67a-changes" %}
+
+- Bumped Firefox from 161.0b5 to 162.0b5
+- Removed the empty space that Firefox 162 adds before the first tab in tiled windows on Linux
+
+# 0.1.66a
+
+## Changes {% id="0.1.66a-changes" %}
+
+- Bumped Firefox from 159.0b4 to 161.0b5
+- Fixed Perplexity still being listed as a built-in search engine
+- Fixed hints not being shown for links that are partially covered by another element, e.g. some Google search results
+- [Fixed](https://github.com/glide-browser/glide/discussions/366) in-app updates on macOS stripping Glide's code signature, which broke screen sharing and other OS permissions
+
+# 0.1.65a
+
+## Changes {% id="0.1.65a-changes" %}
+
+- Bumped Firefox from 156.0b3 to 159.0b4
+- Fixed `gemini://` pages failing to load with "Connection Failed"
+- Fixed `:map` opening an empty mappings page
+- Fixed the tutor not showing your config file path or detecting your config file
+- Fixed a spurious "Glide Internal is hiding tabs" notification when `browser.tabs.hide()` is called from your config
+- Disabled the new Firefox "Nova" UI redesign by default (`path:browser.nova.enabled`), keeping the pre-157 tab and toolbar styling
+- Fixed the `glide.tabs.get_first()` example in the cookbook and config docs, which used an invalid URL match pattern
+
 # 0.1.64a
 
 ## Changes {% id="0.1.64a-changes" %}
 
-- Bumped Firefox from 153.0b5 to 158.0b3
+- Bumped Firefox from 153.0b5 to 156.0b3
 - Fixed a mode switching race condition in the commandline
-- Fixed `gemini://` pages failing to load with "Connection Failed"
-- Fixed `:map` opening an empty mappings page
-- Fixed the tutor not showing your config file path or detecting your config file
 - Fixed `document` mirror corruption on stale references
-- Fixed a spurious "Glide Internal is hiding tabs" notification when `browser.tabs.hide()` is called from your config
-- Disabled the new Firefox "Nova" UI redesign by default (`path:browser.nova.enabled`), keeping the pre-157 tab and toolbar styling
-- Fixed the `glide.tabs.get_first()` example in the cookbook and config docs, which used an invalid URL match pattern
 
 # 0.1.63a
 

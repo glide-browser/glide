@@ -1,6 +1,7 @@
 import chalk from "chalk";
 import { execa, ExecaError } from "execa";
 import fs from "fs/promises";
+import { createHash } from "node:crypto";
 import Path from "node:path";
 import { fileURLToPath } from "node:url";
 import config from "../../firefox.json" with { type: "json" };
@@ -9,7 +10,7 @@ import { BRANDING_DIR, CONFIGS_DIR, ENGINE_DIR, ROOT_DIR, SRC_DIR } from "../can
 import { chain, ensure_symlink, exists } from "../util.mts";
 import { get_platform, GLOB_ALL_FILES, IS_RELEASE } from "./util.mts";
 
-interface Context {
+export interface Context {
   errors: string[];
 }
 
@@ -27,16 +28,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 async function main() {
   const ctx: Context = { errors: [] };
 
-  const patch_args = [
-    "--ignore-space-change",
-    "--ignore-whitespace",
-    "--verbose",
-    // this creates `.rej` files for any conflicting hunks, and applies any hunks that do apply cleanly
-    // which is nice for resolving cases where there is just a single bad hunk.
-    process.argv.includes("--allow-partial") ? "--reject" : null,
-  ].filter(is_present);
-
-  await apply_git_patches(ctx, patch_args);
+  await apply_git_patches(ctx, get_patch_args({ allow_partial: process.argv.includes("--allow-partial") }));
   await setup_symlinks(ctx);
   await branding_patch(ctx);
 
@@ -51,11 +43,36 @@ async function main() {
   }
 }
 
-async function apply_git_patches(ctx: Context, patch_args: string[]) {
+export function get_patch_args({ allow_partial }: { allow_partial: boolean }): string[] {
+  return [
+    "--ignore-space-change",
+    "--ignore-whitespace",
+    "--verbose",
+    // this creates `.rej` files for any conflicting hunks, and applies any hunks that do apply cleanly
+    // which is nice for resolving cases where there is just a single bad hunk.
+    allow_partial ? "--reject" : null,
+  ].filter(is_present);
+}
+
+export async function apply_git_patches(ctx: Context, patch_args: string[]) {
   const patches = chain(
     fs.glob("*.patch", { cwd: Path.join(ROOT_DIR, "patches"), withFileTypes: true }),
     fs.glob("**/*.patch", { cwd: SRC_DIR, withFileTypes: true }),
   );
+
+  // Files that don't match have been edited since, e.g. changes that haven't been exported yet, so they're
+  // left alone and handled by reverting the patch below.
+  const state_path = await get_patch_state_path();
+  if (state_path) {
+    for (const [file, hash] of Object.entries(await read_patch_state(state_path))) {
+      if (await hash_engine_file(file) === hash) {
+        await restore_engine_file(file);
+      }
+    }
+  }
+
+  const patched_files = new Set<string>();
+  const failed_files = new Set<string>();
 
   for await (const entry of patches) {
     if (entry.isDirectory()) {
@@ -64,27 +81,96 @@ async function apply_git_patches(ctx: Context, patch_args: string[]) {
 
     const path = Path.join(entry.parentPath, entry.name);
     const relative_path = Path.relative(ROOT_DIR, Path.join(entry.parentPath, entry.name));
+    const files = await get_patch_files(path);
 
-    try {
-      await execa("git", ["apply", "-R", ...patch_args, path], { cwd: ENGINE_DIR });
-    } catch {
-      // If the patch has already been applied, we want to revert it. Because
-      // there is no good way to check this we are just going to catch and
-      // discard the error
+    if (!state_path || await is_modified(files)) {
+      await execa("git", ["apply", "-R", ...patch_args, path], { cwd: ENGINE_DIR }).catch(() => null);
     }
 
     const result = await execa("git", ["apply", ...patch_args, path], { all: true, cwd: ENGINE_DIR }).catch((e) =>
       e as ExecaError
     );
     if (result.exitCode === 0) {
+      files.forEach((file) => patched_files.add(file));
       console.log(chalk.green("patch"), " ", relative_path);
     } else {
+      files.forEach((file) => failed_files.add(file));
       ctx.errors.push(relative_path);
       console.error(chalk.red("patch"), " ", relative_path);
       console.error(indent(result.all as string, "        "));
       console.error();
     }
   }
+
+  if (!state_path) {
+    return;
+  }
+
+  const state: PatchState = {};
+  for (const file of patched_files) {
+    if (!failed_files.has(file)) {
+      state[file] = await hash_engine_file(file);
+    }
+  }
+  await fs.writeFile(state_path, JSON.stringify(state, null, 2) + "\n");
+}
+
+/**
+ * relative file path -> hash of contents, null if deleted
+ */
+type PatchState = Record<string, string | null>;
+
+/**
+ * Returns `null` if the engine isn't a git repository, e.g. when packagers extract it from a Firefox source
+ * tarball, as there's no commit to restore files from.
+ */
+async function get_patch_state_path(): Promise<string | null> {
+  if (!(await exists(Path.join(ENGINE_DIR, ".git")))) {
+    return null;
+  }
+
+  const { stdout } = await execa("git", ["rev-parse", "--git-path", "glide-patched-files.json"], { cwd: ENGINE_DIR });
+  return Path.resolve(ENGINE_DIR, stdout.trim());
+}
+
+async function read_patch_state(state_path: string): Promise<PatchState> {
+  try {
+    const state = JSON.parse(await fs.readFile(state_path, "utf8"));
+    return typeof state === "object" && state ? state as PatchState : {};
+  } catch {
+    return {};
+  }
+}
+
+async function hash_engine_file(file: string): Promise<string | null> {
+  const contents = await fs.readFile(Path.join(ENGINE_DIR, file)).catch(() => null);
+  return contents ? createHash("sha256").update(contents).digest("hex") : null;
+}
+
+async function restore_engine_file(file: string) {
+  const in_head = await execa("git", ["cat-file", "-e", `HEAD:${file}`], { cwd: ENGINE_DIR }).then(
+    () => true,
+    () => false,
+  );
+  if (in_head) {
+    await execa("git", ["checkout", "HEAD", "--", file], { cwd: ENGINE_DIR });
+  } else {
+    await fs.rm(Path.join(ENGINE_DIR, file), { force: true });
+  }
+}
+
+async function get_patch_files(patch_path: string): Promise<string[]> {
+  const { stdout: numstat } = await execa("git", ["apply", "--numstat", "-z", patch_path], { cwd: ENGINE_DIR });
+  return numstat.split("\0").filter(Boolean).map((entry) => entry.split("\t")[2]!);
+}
+
+async function is_modified(files: string[]): Promise<boolean> {
+  if (!files.length) {
+    return true;
+  }
+
+  const { stdout: status } = await execa("git", ["status", "--porcelain", "--", ...files], { cwd: ENGINE_DIR });
+  return status.trim() !== "";
 }
 
 async function setup_symlinks(ctx: Context) {
