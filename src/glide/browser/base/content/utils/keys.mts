@@ -20,6 +20,9 @@
  */
 
 import type { SetNonNullable } from "type-fest";
+import type { GlideExcmdName } from "../browser-excmds-registry.mjs";
+
+const { GLIDE_EXCOMMANDS_MAP } = ChromeUtils.importESModule("chrome://glide/content/browser-excmds-registry.mjs");
 
 const { lastx } = ChromeUtils.importESModule("chrome://glide/content/utils/arrays.mjs");
 const { is_present } = ChromeUtils.importESModule("chrome://glide/content/utils/guards.mjs");
@@ -265,7 +268,7 @@ export class KeyManager {
     const mapping: KeyMapping = {
       sequence: split(lhs).map(normalize),
       command: rhs,
-      description: opts?.description,
+      description: opts?.description ?? get_excmd_description(rhs),
       retain_key_display: opts?.retain_key_display,
     };
 
@@ -439,6 +442,13 @@ const SPECIAL_KEY_MAP = new Map(Object.entries({
   F10: "F10",
   F11: "F11",
   F12: "F12",
+  BrowserBack: "BrowserBack",
+  BrowserFavorites: "BrowserFavorites",
+  BrowserForward: "BrowserForward",
+  BrowserHome: "BrowserHome",
+  BrowserRefresh: "BrowserRefresh",
+  BrowserSearch: "BrowserSearch",
+  BrowserStop: "BrowserStop",
 
   // Note: see below `DOWNCAST_SPECIAL_KEY_MAP`, these characters are treated differently
   // from the rest of the ones defined above.
@@ -483,15 +493,21 @@ const SHIFTED_CHARACTERS = new Set([
   ">",
   "?",
   "~",
+  // transformed special keys
+  "lt",
+  "Bar",
+  "Bslash",
 ]);
 
 /**
- * A minimla version of `KeyboardEvent` that only defines the properties we rely on.
+ * A minimal version of `KeyboardEvent` that only defines the properties we rely on.
  */
-export type GlideMappingEvent = Pick<
-  KeyboardEvent,
-  "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"
->;
+export type GlideMappingEvent =
+  & Pick<
+    KeyboardEvent,
+    "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"
+  >
+  & { code?: string };
 
 /**
  * Given a keyboard event, returns the corresponding Vim-notation for it.
@@ -520,24 +536,13 @@ export function event_to_key_notation(event: GlideMappingEvent): string {
     modifiers.push("D");
   }
 
-  const special_key = SPECIAL_KEY_MAP.get(event.key) ?? null;
-
-  // Firefox handles the shift key differently under two circumstances:
-  //
-  // 1. If the keypress is *just* shift+c then firefox would set `key` to `C`
-  // 2. If the keypress includes other modifiers, e.g. cmd+shift+c then firefox would set `key` to `c`
-  //
-  // So we just manually make sure the given key has always been uppercased if the shift flag is set.
-  const key = special_key ?? (event.shiftKey
-      // don't transform keys like `<Bslash>`
-      && event.key.length === 1
-    ? event.key.toLocaleUpperCase()
-    : event.key);
+  const key = resolve_event_key(event);
+  const special_key = REVERSE_SPECIAL_KEY_MAP.get(key) ?? null;
 
   // For inherently shifted characters (like +, !, @, etc.), we don't add the S modifier
   // because the character itself already represents the shifted state
   const is_single_char = key.length === 1;
-  const is_shifted_char = SHIFTED_CHARACTERS.has(event.key);
+  const is_shifted_char = SHIFTED_CHARACTERS.has(key);
   if (
     event.shiftKey
     && (!is_single_char || modifiers.length)
@@ -565,6 +570,39 @@ export function event_to_key_notation(event: GlideMappingEvent): string {
   }
 
   return key;
+}
+
+function resolve_event_key(event: GlideMappingEvent): string {
+  const glide = GlideBrowser.api;
+
+  let key = event.key;
+
+  if (
+    event.code
+    && (glide.options.get("keymaps_use_physical_layout") === "force"
+      || (event.altKey && glide.ctx.os === "macosx"
+        && glide.options.get("keymaps_use_physical_layout") === "for_macos_option_modifier"))
+  ) {
+    const layout = glide.options.get("keyboard_layouts")[glide.options.get("keyboard_layout")];
+    const translation = layout[event.code as keyof typeof layout];
+    if (translation) {
+      key = event.shiftKey ? translation[1] : translation[0];
+    }
+  }
+
+  const special_key = SPECIAL_KEY_MAP.get(key) ?? null;
+
+  // Firefox handles the shift key differently under two circumstances:
+  //
+  // 1. If the keypress is *just* shift+c then firefox would set `key` to `C`
+  // 2. If the keypress includes other modifiers, e.g. cmd+shift+c then firefox would set `key` to `c`
+  //
+  // So we just manually make sure the given key has always been uppercased if the shift flag is set.
+  return special_key ?? (event.shiftKey
+      // don't transform keys like `<Bslash>`
+      && key.length === 1
+    ? key.toLocaleUpperCase()
+    : key);
 }
 
 /**
@@ -817,4 +855,15 @@ export function is_printable(keyn: string): boolean {
     || keyn === "<End>"
     || keyn.startsWith("<F") // fn keys
   );
+}
+
+function get_excmd_description(excmd: glide.ExcmdValue): string {
+  if (typeof excmd !== "string") {
+    return "";
+  }
+
+  // `excmd` may carry args (e.g. `"tab_switch 3"`)
+  const space = excmd.indexOf(" ");
+  const name = (space === -1 ? excmd : excmd.slice(0, space)) as GlideExcmdName;
+  return GLIDE_EXCOMMANDS_MAP[name]?.description ?? "";
 }

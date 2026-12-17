@@ -1,7 +1,7 @@
 import fs from "fs/promises";
 import Path from "path";
 import { fileURLToPath } from "url";
-import { SCRIPTS_DIR } from "./canonical-paths.mts";
+import { ROOT_DIR, SCRIPTS_DIR } from "./canonical-paths.mts";
 import { $ } from "./zx.mts";
 
 $.set_root_dir();
@@ -12,14 +12,18 @@ export async function generate_types() {
   // Generate `.d.ts` files from source JS files
   // This is mainly intended for symbol discovery through LSPs as
   // it will end up generating a lot of `any`s
-  await $.bin("tsc")`\
+  //
+  // This uses TypeScript 5 as TypeScript 7 no longer infers classes from constructor
+  // functions in JS, e.g. `JSONFile`, and it chokes on invalid JSDoc in `EventUtils.js`.
+  await $`node ${Path.join(ROOT_DIR, "node_modules", "typescript-5", "bin", "tsc")} \
     --declaration \
     --allowJs \
     --emitDeclarationOnly \
     --outDir src/glide/generated \
     ./engine/testing/mochitest/tests/SimpleTest/EventUtils.js \
     ./engine/testing/modules/TestUtils.sys.mjs \
-    ./engine/browser/base/content/browser-commands.js`;
+    ./engine/browser/base/content/browser-commands.js \
+    ./engine/toolkit/modules/JSONFile.sys.mjs`;
 
   // Our `.d.ts` files are intended to define global types so we can't use `export`
   {
@@ -51,6 +55,12 @@ export async function generate_types() {
     await fs.mkdir("src/glide/generated/@types/extensions", { recursive: true });
 
     for (const file of await $.glob("*.ts", { cwd: "engine/tools/@types/" })) {
+      // these are opt-in browser window globals that only declare the members upstream code uses, so
+      // they would shadow our own, more complete, types for e.g. `BrowserCommands`.
+      if (file.startsWith("browser-window")) {
+        continue;
+      }
+
       await fs.copyFile(Path.join("engine/tools/@types", file), Path.join("src/glide/generated/@types", file));
     }
 
@@ -59,6 +69,17 @@ export async function generate_types() {
         Path.join("engine/tools/@types/generated", file),
         Path.join("src/glide/generated/@types/generated", file),
       );
+    }
+
+    // Remove sendAsyncMessage and sendQuery from the non-generic JSActor interface
+    // as they conflict with the typed generic version in @types/gecko.d.mts
+    {
+      const dom_path = "src/glide/generated/@types/generated/lib.gecko.dom.d.ts";
+      const content = (await fs.readFile(dom_path, "utf-8")).replace(
+        /interface JSActor \{\n    readonly name: string;\n    sendAsyncMessage\(.*\): void;\n    sendQuery\(.*\): Promise<any>;\n\}/,
+        "interface JSActor {\n    readonly name: string;\n}",
+      );
+      await fs.writeFile(dom_path, content);
     }
 
     await fs.copyFile(

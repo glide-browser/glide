@@ -5,16 +5,26 @@ declare namespace BrowserCommands {
     function handleBackspace(): void;
     function handleShiftBackspace(): void;
     function gotoHistoryIndex(aEvent: any): boolean;
+    function addTabSplitView(): void;
+    function separateTabSplitView(): void;
+    function duplicateTab(): void;
     function reloadOrDuplicate(aEvent: any): void;
     function reload(): void;
     function reloadSkipCache(): void;
-    function reloadWithFlags(reloadFlags: any): void;
     function stop(): void;
     function home(aEvent: any): void;
     function openTab({ event, url }?: {}): void;
     function openFileWindow(): void;
     function closeTabOrWindow(event: any): void;
     function tryToCloseWindow(event: any): void;
+    /**
+     * This is part of the Document Picture-in-Picture API.
+     * Close this window and bring the opener tab back to foreground.
+     *
+     * @param event
+     *        Used to determine how close was triggered.
+     */
+    function returnToOpenerFromPiP(event: any): void;
     /**
      * Open the View Source dialog.
      *

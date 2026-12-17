@@ -12,16 +12,17 @@ const Strings = ChromeUtils.importESModule("chrome://glide/content/utils/strings
 const DOM = ChromeUtils.importESModule("chrome://glide/content/utils/dom.mjs", { global: "current" });
 const IPC = ChromeUtils.importESModule("chrome://glide/content/utils/ipc.mjs");
 const CSS = ChromeUtils.importESModule("chrome://glide/content/utils/browser-ui.mjs");
+const Keyboard = ChromeUtils.importESModule("chrome://glide/content/browser-keyboard.mjs");
 const { ensure, assert_never, assert_present, is_present } = ChromeUtils.importESModule(
   "chrome://glide/content/utils/guards.mjs",
 );
 const TSBlank = ChromeUtils.importESModule("chrome://glide/content/bundled/ts-blank-space.mjs");
+const Promises = ChromeUtils.importESModule("chrome://glide/content/utils/promises.mjs");
 const { human_join } = ChromeUtils.importESModule("chrome://glide/content/utils/arrays.mjs");
 const { object_assign } = ChromeUtils.importESModule("chrome://glide/content/utils/objects.mjs");
 const { create_sandbox, FileNotFoundError, FileModificationNotAllowedError, GlideProcessError } = ChromeUtils
   .importESModule("chrome://glide/content/sandbox.mjs");
 const { MODE_SCHEMA_TYPE } = ChromeUtils.importESModule("chrome://glide/content/browser-excmds-registry.mjs");
-const { LayoutUtils } = ChromeUtils.importESModule("resource://gre/modules/LayoutUtils.sys.mjs");
 
 declare var document: Document & { documentElement: HTMLElement };
 
@@ -57,6 +58,13 @@ class GlideGlobals implements GlideG {
 const options = {
   hint_size(value, buf) {
     GlideBrowser.set_css_property("--glide-hint-font-size", value, buf);
+  },
+
+  switch_mode_on_focus(_value, _buf) {
+    // re-broadcast the current state so each content process recomputes whether
+    // automatic mode switching is disabled for the current mode, otherwise the
+    // cached value goes stale until the next mode change
+    GlideBrowser.resync_state();
   },
 
   native_tabs(value, buf) {
@@ -113,13 +121,42 @@ const options = {
 
     AboutNewTab.newTabURL = value;
   },
+
+  gemini_styles(value, buf) {
+    if (buf) {
+      // the way the page is rendered means the `bo` callbacks would be applied *after* we've already
+      // injected the styles, so it just takes extra effort to make this work.
+      throw new Error(`Setting glide.bo.gemini_styles is not supported yet`);
+    }
+
+    const pref = "glide.gemini.css";
+    const glide = GlideBrowser.api;
+    const previous = glide.prefs.get(pref);
+
+    Services.prefs.setStringPref(pref, value);
+
+    GlideBrowser.on_reload_config(() => {
+      if (typeof previous === "undefined") {
+        glide.prefs.clear(pref);
+      } else {
+        glide.prefs.set(pref, previous);
+      }
+    });
+  },
 } as const satisfies { [K in keyof typeof glide["o"]]?: (value: typeof glide["o"][K], buf: boolean) => void };
 
 type GlideO = (typeof glide)["o"];
 class GlideOptions implements GlideO {
   mapping_timeout = 200;
 
-  switch_mode_on_focus = true as const;
+  #switch_mode_on_focus = true;
+  get switch_mode_on_focus() {
+    return this.#switch_mode_on_focus;
+  }
+  set switch_mode_on_focus(value: boolean) {
+    this.#switch_mode_on_focus = value;
+    options.switch_mode_on_focus(value, false);
+  }
 
   scroll_implementation = "keys" as const;
 
@@ -166,6 +203,36 @@ class GlideOptions implements GlideO {
     this.#newtab_url = value;
     options.newtab_url(value, false);
   }
+
+  go_next_patterns: string[] = ["next", "more", "newer", ">", ">", "›", "→", "»", "≫", ">>"];
+  go_previous_patterns: string[] = ["prev", "previous", "back", "older", "<", "‹", "←", "«", "≪", "<<"];
+
+  #keyboard_layout: keyof GlideKeyboardLayouts = "qwerty";
+  get keyboard_layout() {
+    return this.#keyboard_layout;
+  }
+  set keyboard_layout(value: keyof GlideKeyboardLayouts) {
+    if (!Object.hasOwn(this.keyboard_layouts, value)) {
+      throw new Error(
+        `Cannot set \`keyboard_layout\` to a layout that has not been defined yet. See https://glide-browser.app/api#glide.o.keyboard_layouts`,
+      );
+    }
+    this.#keyboard_layout = value;
+  }
+
+  keyboard_layouts: GlideKeyboardLayouts = Keyboard.get_layouts();
+
+  keymaps_use_physical_layout: glide.Options["keymaps_use_physical_layout"] = "for_macos_option_modifier";
+
+  #gemini_styles: (typeof glide)["o"]["gemini_styles"] | null = null;
+  get gemini_styles() {
+    return this.#gemini_styles
+      ?? (ChromeUtils.importESModule("moz-src:///browser/components/gemini/dist/GeminiProtocolHandler.sys.mjs").STYLES);
+  }
+  set gemini_styles(value: (typeof glide)["o"]["gemini_styles"]) {
+    this.#gemini_styles = value;
+    options.gemini_styles(value, false);
+  }
 }
 
 // above properties that are defined with a `set $prop()` so that we can dynamically construct `glide.bo` and have
@@ -202,7 +269,7 @@ export function make_glide_api(
     bo: shared_api?.bo ?? make_buffer_options(),
     options: {
       get<Name extends keyof glide.Options>(name: Name): glide.Options[Name] {
-        const option = GlideBrowser.api.bo[name];
+        const option = (GlideBrowser.api.bo as Partial<glide.Options>)[name];
         if (is_present(option)) {
           return option!;
         }
@@ -222,7 +289,7 @@ export function make_glide_api(
         return AppConstants.GLIDE_FIREFOX_VERSION;
       },
       get url() {
-        const url = (gBrowser?.selectedBrowser?.currentURI as nsIURI)?.spec;
+        const url = gBrowser.selectedBrowser?.currentURI?.spec;
         if (!url) {
           throw new Error("Could not resolve the current URL.");
         }
@@ -231,7 +298,7 @@ export function make_glide_api(
 
       get os() {
         const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
-        return AppConstants.platform;
+        return GlideBrowser.testing.override_os ?? AppConstants.platform;
       },
 
       async is_editing() {
@@ -289,6 +356,97 @@ export function make_glide_api(
         return GlideBrowser.key_manager.list(modes);
       },
     },
+    findbar: {
+      async open(opts) {
+        const findbar = await gFindBarPromise;
+
+        const mode = (() => {
+          const mode = opts?.mode;
+          switch (mode) {
+            case "links":
+              return findbar.FIND_LINKS;
+            case "normal":
+              return findbar.FIND_NORMAL;
+            case "typeahead":
+              return findbar.FIND_TYPEAHEAD;
+            case undefined:
+              return undefined;
+            default:
+              throw assert_never(
+                mode,
+                new Error(`Unexpected findbar mode: ${mode}, expected "links", "normal", "typeahead" or undefined`),
+              );
+          }
+        })();
+
+        if (typeof opts?.highlight_all !== "undefined") {
+          findbar.toggleHighlight(opts.highlight_all);
+        }
+
+        if (typeof opts?.whole_words !== "undefined") {
+          findbar.toggleEntireWord(opts.whole_words);
+        }
+
+        if (typeof opts?.match_casing !== "undefined") {
+          findbar._setCaseSensitivity(opts.match_casing ? 1 : 0);
+        }
+
+        if (typeof opts?.match_diacritics !== "undefined") {
+          findbar._setDiacriticMatching(opts.match_diacritics ? 1 : 0);
+        }
+
+        if (typeof opts?.query !== "undefined") {
+          await findbar.startFind(mode, /* userWantsPrefill */ false, opts.query);
+
+          // `startFind` populates the input and runs the find via `onCurrentSelection`, which can
+          // race with an internal `_find()` that clears `_startFindDeferred` first, causing
+          // `onCurrentSelection` to bail out early and leave the field empty / the find running with
+          // an empty string. set the value and run the find explicitly so the query is always applied.
+          findbar._findField.value = opts.query;
+
+          // this *actually* starts the finder and shows results, we only do this for the
+          // explicit `query` case because its more likely that the user explicitly wants
+          // to see results immediately.
+          findbar._find(opts.query);
+        } else {
+          await findbar.startFind(mode);
+        }
+      },
+      async next_match() {
+        const findbar = await gFindBarPromise;
+        if (!this.is_open()) {
+          // we intentionally use .open() instead of .startFind() so that the input field in
+          // the findbar is not automatically focused, as that can change modes and mess with
+          // keymappings.
+          findbar.open();
+        }
+        findbar.onFindAgainCommand(false);
+      },
+      async previous_match() {
+        const findbar = await gFindBarPromise;
+        if (!this.is_open()) {
+          // we intentionally use .open() instead of .startFind() so that the input field in
+          // the findbar is not automatically focused, as that can change modes and mess with
+          // keymappings.
+          findbar.open();
+        }
+        findbar.onFindAgainCommand(true);
+      },
+      async close() {
+        const findbar = await gFindBarPromise;
+        findbar.close();
+      },
+      is_open() {
+        return !gFindBar || gFindBar?.hidden ? false : true;
+      },
+      is_focused() {
+        if (!gFindBar || gFindBar.hidden) {
+          return false;
+        }
+
+        return document.activeElement === gFindBar._findField;
+      },
+    },
     buf: {
       prefs: {
         set: (name, value) => {
@@ -341,6 +499,26 @@ export function make_glide_api(
         const tabs = await GlideBrowser.browser_proxy_api.tabs.query(query);
         return tabs;
       },
+      async unload(...tabs) {
+        const tab_ids: number[] = [];
+
+        for (const tab of tabs) {
+          const tab_id = typeof tab === "number"
+            ? tab
+            : ensure(tab.id, `Could not resolve ID for tab with URL ${tab.url}`);
+
+          const resolved = await GlideBrowser.browser_proxy_api.tabs.get(tab_id).catch(() => null);
+          if (resolved?.active) {
+            throw new GlideBrowser.sandbox_window.Error(
+              `Tab with id=${tab_id} is active, active tabs cannot be unloaded`,
+            );
+          }
+
+          tab_ids.push(tab_id);
+        }
+
+        await GlideBrowser.browser_proxy_api.tabs.discard(tab_ids);
+      },
     },
     commandline: {
       async show(opts) {
@@ -365,6 +543,16 @@ export function make_glide_api(
         })();
 
         await GlideBrowser.upsert_commandline({ prefill: opts?.input, sources });
+      },
+      async close() {
+        const commandline = GlideBrowser.get_commandline();
+        if (!commandline) {
+          return false;
+        }
+
+        const was_open = !commandline.hidden;
+        commandline.close();
+        return was_open;
       },
       is_active() {
         return GlideBrowser.is_commandline_focused();
@@ -429,6 +617,7 @@ export function make_glide_api(
         gBrowser.$hints_action = opts?.action;
         gBrowser.$hints_label_generator = opts?.label_generator;
 
+        const body = document!.body!;
         actor.send_async_message("Glide::Hint", {
           action: typeof opts?.action !== "function" ? opts?.action : undefined,
           selector: opts?.selector,
@@ -437,7 +626,7 @@ export function make_glide_api(
           editable_only: opts?.editable ?? undefined,
           include_click_listeners: opts?.include_click_listeners,
           auto_activate: opts?.auto_activate ?? false,
-          browser_ui_rect: LayoutUtils.getElementBoundingScreenRect(document!.body),
+          browser_ui_rect: body.documentGlobal!.windowUtils.getElementBoundingScreenRect(body),
           debug: Services.prefs.getBoolPref("devtools.testing", false),
         });
       },
@@ -487,7 +676,7 @@ export function make_glide_api(
           );
           if (existing) {
             GlideBrowser._log.debug(`Addon install with url='${xpi_url}' is cached; id='${existing.id}'`);
-            return object_assign(firefox_addon_to_glide(existing), { cached: true });
+            return await configure(object_assign(firefox_addon_to_glide(existing), { cached: true }));
           }
         }
 
@@ -499,7 +688,37 @@ export function make_glide_api(
         cache.data.addons[xpi_url] = { id: ff_addon.id };
         cache.saveSoon();
 
-        return object_assign(firefox_addon_to_glide(ff_addon), { cached: false });
+        return await configure(object_assign(firefox_addon_to_glide(ff_addon), { cached: false }));
+
+        async function configure(addon: glide.AddonInstall): Promise<glide.AddonInstall> {
+          if (
+            opts?.private_browsing_allowed == null || opts.private_browsing_allowed === addon.private_browsing_allowed
+          ) {
+            // nothing to do
+            return addon;
+          }
+
+          const { ExtensionPermissions } = ChromeUtils.importESModule(
+            "resource://gre/modules/ExtensionPermissions.sys.mjs",
+          );
+
+          if (opts.private_browsing_allowed) {
+            await ExtensionPermissions.add(addon.id, {
+              permissions: ["internal:privateBrowsingAllowed"],
+              origins: [],
+            });
+          } else {
+            await ExtensionPermissions.remove(addon.id, {
+              permissions: ["internal:privateBrowsingAllowed"],
+              origins: [],
+            });
+          }
+
+          // we have to reload the addon for any permissions changes to actually apply
+          await addon.reload();
+
+          return addon;
+        }
       },
 
       async list(types: glide.AddonType | glide.AddonType[]): Promise<glide.Addon[]> {
@@ -515,7 +734,9 @@ export function make_glide_api(
     search_engines: ((): typeof glide["search_engines"] => {
       return {
         async add(props) {
-          await Services.search.promiseInitialized;
+          const Search =
+            ChromeUtils.importESModule("moz-src:///toolkit/components/search/SearchService.sys.mjs").SearchService;
+          await Search.promiseInitialized;
 
           let suggest_url = props.suggest_url;
           if (suggest_url && props.suggest_url_get_params) {
@@ -535,11 +756,11 @@ export function make_glide_api(
           };
           GlideBrowser._log.debug("[search_engines.add]: resolved props", info);
 
-          const engine = await (async (): Promise<nsISearchEngine> => {
-            const existing = Services.search.getEngineByName(props.name);
-            if (!existing) {
+          const engine = await (async (): Promise<UserSearchEngine> => {
+            const engine = Search.getEngineByName(props.name) as UserSearchEngine | undefined;
+            if (!engine) {
               GlideBrowser._log.debug("[search_engines.add]: creating search engine with name", info.name);
-              return await Services.search.addUserEngine(info);
+              return await Search.addUserEngine(info);
             }
 
             GlideBrowser._log.debug("[search_engines.add]: updating search engine with name", info.name);
@@ -549,8 +770,6 @@ export function make_glide_api(
 
             // reimplementation of `engine/browser/components/search/content/addEngine.js:EditEngineDialog:onAccept()`
             // https://searchfox.org/firefox-main/rev/f9d8702e26624ab46a35bf6561a7c8143c6f246a/browser/components/search/content/addEngine.js#336
-            const engine = existing.wrappedJSObject as UserSearchEngine;
-
             if (engine.name !== info.name) {
               engine.rename(info.name);
             }
@@ -571,9 +790,8 @@ export function make_glide_api(
               engine.changeUrl(SearchUtils.URL_TYPE.SUGGEST_JSON, info.suggestUrl!, null);
             }
 
-            return existing;
+            return engine;
           })();
-          const engine_js = engine.wrappedJSObject as UserSearchEngine;
 
           // At the time of writing, there is no public API[0] to add a user engine with multiple keywords.
           //
@@ -582,15 +800,15 @@ export function make_glide_api(
           // [0]: `engine/toolkit/components/search/UserSearchEngine.sys.mjs`
           // [1]: `engine/toolkit/components/search/SearchEngine.sys.mjs`
           if (keywords.length > 1) {
-            engine_js._definedAliases = keywords.slice(1);
+            engine._definedAliases = keywords.slice(1);
           }
 
           if (props.favicon_url) {
-            await engine_js.changeIcon(props.favicon_url);
+            await engine.changeIcon(props.favicon_url);
           }
 
           if (props.is_default) {
-            await Services.search.setDefault(engine, Ci.nsISearchService.CHANGE_REASON_CONFIG);
+            await Search.setDefault(engine, Search.CHANGE_REASON.CONFIG);
           }
         },
       };
@@ -633,8 +851,8 @@ export function make_glide_api(
           throw new Error("`glide.keys.next()` can only be registered one at a time");
         }
 
-        return new Promise<glide.KeyEvent>(resolve => {
-          GlideBrowser.next_key_waiter = { resolve };
+        return new Promise<glide.KeyEvent>((resolve, reject) => {
+          GlideBrowser.next_key_waiter = { resolve, reject };
         }).finally(() => {
           GlideBrowser.next_key_waiter = null;
         });
@@ -643,8 +861,8 @@ export function make_glide_api(
         return this.next().then(event => event.glide_key);
       },
       async next_passthrough() {
-        return new Promise<glide.KeyEvent>(resolve => {
-          GlideBrowser.next_key_passthrough_waiters.push({ resolve });
+        return new Promise<glide.KeyEvent>((resolve, reject) => {
+          GlideBrowser.next_key_passthrough_waiters.push({ resolve, reject });
           // note: the array here is cleaned up inside the key input handler
         });
       },
@@ -722,12 +940,15 @@ export function make_glide_api(
           throw new Error(`The \`${mode}\` mode has already been registered. Modes can only be registered once`);
         }
 
-        GlideBrowser._modes[mode] = { caret: opts.caret };
+        GlideBrowser._modes[mode] = { caret: opts.caret, switch_mode_on_focus: opts.switch_mode_on_focus };
         MODE_SCHEMA_TYPE.enum.push(mode);
         GlideBrowser.key_manager.register_mode(mode);
       },
       list() {
         return Object.keys(GlideBrowser._modes) as GlideMode[];
+      },
+      get(mode) {
+        return GlideBrowser._modes[mode];
       },
     },
     styles: ((): typeof glide["styles"] => {
@@ -832,6 +1053,34 @@ export function make_glide_api(
       clear(name) {
         Services.prefs.clearUserPref(name);
       },
+      scoped() {
+        const prefs = this;
+        const stack: { name: string; value: string | number | boolean | undefined }[] = [];
+
+        return {
+          [Symbol.dispose]() {
+            for (const { name, value } of stack.toReversed()) {
+              if (typeof value === "undefined") {
+                prefs.clear(name);
+              } else {
+                prefs.set(name, value);
+              }
+            }
+          },
+
+          set(name, value) {
+            stack.push({ name, value: prefs.get(name) });
+            return prefs.set(name, value);
+          },
+          clear(name) {
+            stack.push({ name, value: prefs.get(name) });
+            return prefs.clear(name);
+          },
+          get(name) {
+            return prefs.get(name);
+          },
+        };
+      },
     },
     messengers: {
       create(receiver) {
@@ -866,8 +1115,25 @@ export function make_glide_api(
 
         const workdir = opts?.cwd ? expand_tilde(opts.cwd) : undefined;
 
+        // `Subprocess.pathSearch` does not work for relative PATH entries, so we need to expand them here..
+        const search_env = Subprocess.getEnvironment() as Record<string, string | undefined>;
+        if (typeof search_env["PATH"] === "string") {
+          const search_base = workdir ?? Services.dirsvc.get("CurWorkD", Ci.nsIFile).path;
+          search_env["PATH"] = search_env["PATH"]
+            .split(":")
+            .flatMap(dir => {
+              if (PathUtils.isAbsolute(dir)) return [dir];
+              try {
+                return [PathUtils.joinRelative(search_base, dir || ".")];
+              } catch {
+                return [];
+              }
+            })
+            .join(":");
+        }
+
         const subprocess = await Subprocess.call({
-          command: await Subprocess.pathSearch(command),
+          command: await Subprocess.pathSearch(command, search_env),
           arguments: args ?? [],
           stderr,
           workdir,
@@ -879,8 +1145,8 @@ export function make_glide_api(
           exit_code: null,
           pid: subprocess.pid,
 
-          stdout: inputpipe_to_readablestream(assert_present(subprocess.stdout), "stdout"),
-          stderr: stderr === "pipe" ? inputpipe_to_readablestream(assert_present(subprocess.stderr), "stderr") : null,
+          stdout: inputpipe_to_processstream(assert_present(subprocess.stdout), "stdout"),
+          stderr: stderr === "pipe" ? inputpipe_to_processstream(assert_present(subprocess.stderr), "stderr") : null,
           stdin: {
             async write(data) {
               await assert_present(subprocess.stdin, "stdin pipe not available").write(data);
@@ -918,16 +1184,19 @@ export function make_glide_api(
 
         return proc;
 
-        function inputpipe_to_readablestream(input_pipe: ProcessInputPipe, name: string): ReadableStream {
-          const stream = new ReadableStream({
+        function inputpipe_to_processstream(input_pipe: ProcessInputPipe, name: string): glide.ProcessReadStream {
+          let consumed = false;
+
+          const stream = new ReadableStream<string>({
             async pull(controller: ReadableStreamDefaultController) {
               const text = await input_pipe.readString().catch((err) => {
-                GlideBrowser._log.debug(`error encountered while reading ${name} pipe`, err);
+                GlideBrowser._log.error(`error encountered while reading ${name} pipe`, err);
                 return "";
               });
 
               if (text === "") {
                 GlideBrowser._log.debug(`closing ${name} pipe`);
+                consumed = true;
                 controller.close();
               } else {
                 controller.enqueue(text);
@@ -940,7 +1209,70 @@ export function make_glide_api(
             },
           });
 
-          return stream;
+          return object_assign(stream, {
+            text: () => {
+              return object_assign(
+                new Promises.LazyPromise<string>(async () => {
+                  if (consumed) {
+                    throw new GlideBrowser.sandbox_window.TypeError(`${name} pipe has already been read`);
+                  }
+                  consumed = true;
+
+                  const chunks: string[] = [];
+                  for await (const chunk of stream.values()) {
+                    chunks.push(chunk);
+                  }
+
+                  return chunks.join("");
+                }),
+                {
+                  [Symbol.asyncIterator](): AsyncIterator<string> {
+                    if (consumed) {
+                      throw new GlideBrowser.sandbox_window.TypeError(`${name} pipe has already been read`);
+                    }
+                    consumed = true;
+
+                    return stream.values();
+                  },
+                },
+              );
+            },
+
+            lines() {
+              const stream = this;
+              async function* iter() {
+                const decoder = new Strings.LineDecoder();
+
+                for await (const chunk of stream.text()) {
+                  for (const line of decoder.decode(chunk)) {
+                    yield line;
+                  }
+                }
+              }
+
+              return object_assign(
+                new Promises.LazyPromise(async () => {
+                  const lines: string[] = [];
+                  if (consumed) {
+                    throw new GlideBrowser.sandbox_window.TypeError(`${name} pipe has already been read`);
+                  }
+
+                  for await (const line of iter()) {
+                    lines.push(line);
+                  }
+                  return lines;
+                }),
+                {
+                  [Symbol.asyncIterator]() {
+                    if (consumed) {
+                      throw new GlideBrowser.sandbox_window.TypeError(`${name} pipe has already been read`);
+                    }
+                    return iter();
+                  },
+                },
+              );
+            },
+          });
         }
       },
       async execute(command, args, opts) {
@@ -948,6 +1280,11 @@ export function make_glide_api(
         return await process.wait();
       },
     },
+
+    async include(path) {
+      await load_config_at_path({ absolute: resolve_path(path), relative: path });
+    },
+
     unstable: {
       split_views: {
         create(tabs, opts) {
@@ -959,7 +1296,7 @@ export function make_glide_api(
             const existing = this.get(opts.id);
             if (existing) {
               throw Cu.cloneInto(
-                new Error(`Could not create a splitview; The '${opts.id}' ID is already in use`),
+                new Error(`Could not create a splitview; The ${opts.id} ID is already in use`),
                 GlideBrowser.sandbox_window,
               );
             }
@@ -980,22 +1317,21 @@ export function make_glide_api(
         },
 
         separate(tab) {
-          if (typeof tab === "string") {
-            const splitview = get_firefox_splitview(tab);
-            if (!splitview) {
-              throw Cu.cloneInto(new Error(`No splitview with ID '${tab}'`), GlideBrowser.sandbox_window);
+          const splitview = (() => {
+            const splitview = typeof tab === "number" ? get_firefox_splitview(tab) : null;
+            if (splitview) {
+              return splitview;
             }
 
-            gBrowser.unsplitTabs(splitview);
-            return;
-          }
+            const ff_tab = web_tab_to_firefox(tab);
+            if (!ff_tab.splitview) {
+              throw Cu.cloneInto(new Error("Tab is not in a split view"), GlideBrowser.sandbox_window);
+            }
 
-          const ff_tab = web_tab_to_firefox(tab);
-          if (!ff_tab.splitview) {
-            throw Cu.cloneInto(new Error("Tab is not in a split view"), GlideBrowser.sandbox_window);
-          }
+            return ff_tab.splitview;
+          })();
 
-          gBrowser.unsplitTabs(ff_tab.splitview);
+          splitview.unsplitTabs();
         },
 
         has_split_view(tab) {
@@ -1004,9 +1340,7 @@ export function make_glide_api(
 
         get(tab) {
           const splitview = typeof tab === "number"
-            ? tab_id_to_firefox(tab).splitview
-            : typeof tab === "string"
-            ? get_firefox_splitview(tab)
+            ? get_firefox_splitview(tab) ?? maybe_tab_id_to_firefox(tab)?.splitview
             : tab_id_to_firefox(assert_present(tab.id, "tab given with no id")).splitview;
           if (!splitview) {
             return null;
@@ -1115,8 +1449,13 @@ async function load_config_at_path({ absolute, relative }: { absolute: string; r
   }
 }
 
-function get_firefox_splitview(id: string): any {
+function get_firefox_splitview(id: number): any {
   return gBrowser.tabContainer.querySelector(`tab-split-view-wrapper[splitViewId="${id}"]`);
+}
+
+function maybe_tab_id_to_firefox(id: TabID): BrowserTab | null {
+  const manager = assert_present(GlideBrowser.extension?.tabManager);
+  return manager.get(id, null)?.nativeTab;
 }
 
 export function tab_id_to_firefox(id: TabID): BrowserTab {
@@ -1139,7 +1478,7 @@ function web_tab_to_firefox(tab: Browser.Tabs.Tab | number): BrowserTab {
   ).nativeTab;
 }
 
-function firefox_addon_to_glide(addon: Addon): glide.Addon {
+export function firefox_addon_to_glide(addon: Addon): glide.Addon {
   return {
     id: addon.id,
     name: addon.name,
@@ -1163,6 +1502,11 @@ function firefox_addon_to_glide(addon: Addon): glide.Addon {
           throw new Error(`Unknown addon type ${addon.type}`);
         }
       }
+    },
+
+    get private_browsing_allowed() {
+      const policy = WebExtensionPolicy.getByID(addon.id);
+      return policy?.privateBrowsingAllowed ?? false;
     },
 
     async uninstall() {

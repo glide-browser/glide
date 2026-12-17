@@ -1,16 +1,15 @@
 {
   "name": "Glide Browser",
-  "binaryName": "glide",
+  "binary_name": "glide",
   "version": {
     "product": "firefox-dev",
-    "tag": "FIREFOX_147_0b9_RELEASE",
-    "version": "147.0b9",
-    "candidate": "147.0b9"
+    "tag": "FIREFOX_162_0b5_RELEASE",
+    "version": "162.0b5"
   },
   "brands": {
     "glide": {
       "release": {
-        "displayVersion": "0.1.57a",
+        "display_version": "0.1.68a",
         "github": {
           "repo": "glide-browser/glide"
         }

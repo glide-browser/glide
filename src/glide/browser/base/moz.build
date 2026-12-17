@@ -15,7 +15,9 @@ BROWSER_CHROME_MANIFESTS += [
     "content/test/config/browser.toml",
     "content/test/excmds/browser.toml",
     "content/test/extension/browser.toml",
+    "content/test/findbar/browser.toml",
     "content/test/hints/browser.toml",
+    "content/test/keys/browser.toml",
     "content/test/messenger/browser.toml",
     "content/test/mode/browser.toml",
     "content/test/motions/browser.toml",
@@ -27,4 +29,8 @@ BROWSER_CHROME_MANIFESTS += [
     "content/test/tutor/browser.toml",
     "content/test/ui/browser.toml",
     "content/test/utils/browser.toml",
+]
+
+MARIONETTE_MANIFESTS += [
+    "content/test/marionette/manifest.toml",
 ]

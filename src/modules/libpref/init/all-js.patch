@@ -1,17 +1,17 @@
 diff --git a/modules/libpref/init/all.js b/modules/libpref/init/all.js
-index 055cc4a17de08cd0b522ef518c2d0fab10c89d79..0c817ef446116e4cba4af56b122acb3ad8862918 100644
+index 29ff922cb70d6e000b751a2dcfcb26a741f7bccb..97c77ba891a4bf95699fb6e82bb45e3d749768d0 100644
 --- a/modules/libpref/init/all.js
 +++ b/modules/libpref/init/all.js
-@@ -3448,7 +3448,7 @@ pref("browser.search.rustSelector.featureGate", true);
+@@ -3502,7 +3502,7 @@ pref("browser.search.removeEngineInfobar.enabled", true);
  pref("media.gmp-manager.allowLocalSources", true);
  
  // Update service URL for GMP install/updates:
 -pref("media.gmp-manager.url", "https://aus5.mozilla.org/update/3/GMP/%VERSION%/%BUILD_ID%/%BUILD_TARGET%/%LOCALE%/%CHANNEL%/%OS_VERSION%/%DISTRIBUTION%/%DISTRIBUTION_VERSION%/update.xml");
 +pref("media.gmp-manager.url", "https://aus5.mozilla.org/update/3/GMP/%PLATFORM_VERSION%/%BUILD_ID%/%BUILD_TARGET%/%LOCALE%/%FIREFOX_CHANNEL%/%OS_VERSION%/%DISTRIBUTION%/%DISTRIBUTION_VERSION%/update.xml");
  
- // When |media.gmp-manager.checkContentSignature| is true, then the reply
- // containing the update xml file is expected to provide a content signature
-@@ -4054,6 +4054,14 @@ pref("toolkit.osKeyStore.loglevel", "Warn");
+ // Whether or not to perform reader mode article parsing on page load.
+ // If this pref is disabled, we will never show a reader mode icon in the toolbar.
+@@ -4129,6 +4129,15 @@ pref("toolkit.osKeyStore.loglevel", "Warn");
  
  pref("extensions.formautofill.supportRTL", false);
  
@@ -20,9 +20,10 @@ index 055cc4a17de08cd0b522ef518c2d0fab10c89d79..0c817ef446116e4cba4af56b122acb3a
 +// Glide loggers
 +
 +pref("glide.logging.loglevel", "Error");
++pref("glide.gemini.loglevel", "Error");
 +
 +// ----- glide-injection-end -----
 +
- // Controls the log level for CookieBannerListService.sys.mjs.
- pref("cookiebanners.listService.logLevel", "Error");
- 
+ // The domains we will block from installing SitePermsAddons. Comma-separated
+ // full domains: any subdomains of the domains listed will also be allowed.
+ pref("dom.sitepermsaddon-provider.separatedBlocklistedDomains", "shopee.co.th,shopee.tw,shopee.co.id,shopee.com.my,shopee.vn,shopee.ph,shopee.sg,shopee.com.br,shopee.com,shopee.cn,shopee.io,shopee.pl,shopee.com.mx,shopee.com.co,shopee.cl,shopee.kr,shopee.es,shopee.in,alipay.com,miravia.es");

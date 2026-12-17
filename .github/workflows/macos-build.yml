@@ -3,9 +3,6 @@ name: macOS Build
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag to upload the DMG to"
-        type: string
       artifacts:
         description: "Upload built artifacts"
         type: boolean
@@ -29,7 +26,7 @@ jobs:
   macos-build:
     name: Build - ${{ matrix.arch }}
 
-    runs-on: depot-macos-14
+    runs-on: depot-macos-26
     env:
       CARGO_TERM_COLOR: always
       GLIDE_PLATFORM: macos
@@ -50,7 +47,7 @@ jobs:
           xcrun --show-sdk-version
 
       - name: Checkout repository
-        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
@@ -60,10 +57,10 @@ jobs:
             url."https://github.com/mozilla-firefox/firefox.git".insteadOf \
             "git@github.com:mozilla-firefox/firefox.git"
 
-      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -97,8 +94,10 @@ jobs:
 
           brew install watchman
 
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.82
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.95
           source $HOME/.cargo/env
+
+          cargo install cbindgen
 
           if test "$GLIDE_COMPAT" = "aarch64"; then
             rustup target add aarch64-apple-darwin
@@ -107,6 +106,13 @@ jobs:
             brew install nasm
           fi
 
+      # mach doesn't support Python 3.15 yet: with brew's 3.15 the taskgraph venv fails
+      # to install, so `mach bootstrap` silently skips the clang toolchain.
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -114,10 +120,19 @@ jobs:
         run: |
           pnpm bootstrap
 
-          cd engine
+      - name: Bootstrap system
+        working-directory: engine
+        run: |
           export PATH="$(python3 -m site --user-base)/bin":$PATH
-          ./mach --no-interactive bootstrap --application-choice browser --no-system-changes || true
-          cd ..
+          ./mach --verbose --no-interactive bootstrap --application-choice browser --no-system-changes --exclude MacOSX26.4.sdk || true
+          test -x "$HOME/.mozbuild/clang/bin/clang" || { echo "::error::mach bootstrap did not install clang"; exit 1; }
+
+      - name: Download WASI SDK
+        run: |
+          mkdir -p "$HOME/.mozbuild/wasi-sdk"
+          curl -L "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sdk-24.0-arm64-macos.tar.gz" \
+            | tar -xz -C "$HOME/.mozbuild/wasi-sdk" --strip-components=1
+          echo "WASI_SYSROOT=$HOME/.mozbuild/wasi-sdk/share/wasi-sysroot" >> $GITHUB_ENV
 
       - name: Build
         run: |
@@ -131,14 +146,7 @@ jobs:
         run: |
           mv dist/glide-*.dmg "dist/glide.macos-$GLIDE_COMPAT.dmg"
           mv dist/output.mar "dist/macos-$GLIDE_COMPAT.mar"
-
-      - name: Upload DMG to release
-        if: inputs.tag
-        run: |
-          gh release upload $TAG ./dist/glide.macos-$GLIDE_COMPAT.dmg --clobber
-        env:
-          GH_TOKEN: ${{ secrets.REPO_ACCESS_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          cp engine/obj-*/dist/host/bin/mar dist/mar
 
       - name: Upload DMG
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -153,6 +161,14 @@ jobs:
           retention-days: 10
           name: macos-${{ matrix.arch }}.mar
           path: ./dist/macos-${{ matrix.arch }}.mar
+
+      - name: Upload MAR tool
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          retention-days: 10
+          name: macos-${{ matrix.arch }}-mar-tool
+          path: ./dist/mar
+          if-no-files-found: error
 
       - name: Upload browser upload manifests
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

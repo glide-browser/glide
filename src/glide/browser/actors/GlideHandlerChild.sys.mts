@@ -67,6 +67,12 @@ export class GlideHandlerChild extends JSWindowActorChild<
 
   #last_focused_input_element: HTMLElement | null = null;
 
+  /**
+   * Whether automatic mode switching is disabled for the current mode.
+   * (i.e. `ignore` mode).
+   */
+  #switch_mode_disabled: boolean = false;
+
   #active_hints: glide.ContentHint[] = [];
   #hint_action: HintAction | null = null;
   #is_scrolling: boolean = false;
@@ -90,6 +96,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
       case "Glide::StateUpdate": {
         const previous_mode = this.state?.mode;
         this.state = message.data.state;
+        this.#switch_mode_disabled = message.data.switch_mode_disabled;
 
         // if we're leaving `hint` mode, we don't need to listen to the
         // scroll events anymore
@@ -288,6 +295,14 @@ export class GlideHandlerChild extends JSWindowActorChild<
 
       case "Glide::Scroll": {
         switch (message.data.to) {
+          case "half_page_up": {
+            DOM.scroll(this.contentWindow!, { type: "page", y: -0.5 });
+            break;
+          }
+          case "half_page_down": {
+            DOM.scroll(this.contentWindow!, { type: "page", y: 0.5 });
+            break;
+          }
           case "page_up": {
             DOM.scroll(this.contentWindow!, { type: "page", y: -1 });
             break;
@@ -308,6 +323,8 @@ export class GlideHandlerChild extends JSWindowActorChild<
             window.scroll(window.scrollX, window.scrollMaxY);
             break;
           }
+          default:
+            throw assert_never(message.data.to);
         }
 
         break;
@@ -451,6 +468,10 @@ export class GlideHandlerChild extends JSWindowActorChild<
         }
         break;
       }
+      case "mode_reset": {
+        this.#reset_mode();
+        break;
+      }
       case "execute_motion": {
         const operator = props.operator ?? this.state?.operator;
         if (!operator) {
@@ -541,11 +562,16 @@ export class GlideHandlerChild extends JSWindowActorChild<
           }
           case "I": {
             motions.first_non_whitespace(editor, false);
+            motions.back_char(editor, false);
             this.#change_mode("insert");
             break;
           }
           case "0": {
             motions.beginning_of_line(editor, false);
+            break;
+          }
+          case "^": {
+            motions.first_non_whitespace(editor, false);
             break;
           }
           case "$": {
@@ -679,6 +705,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
   ): boolean {
     switch (keyseq) {
       case "0":
+      case "^":
       case "w":
       case "W":
       case "e":
@@ -768,6 +795,50 @@ export class GlideHandlerChild extends JSWindowActorChild<
     return this.document?.activeElement
       ? this.#get_active_nested_shadow_root_elem(this.document.activeElement as HTMLElement)
       : null;
+  }
+
+  /**
+   * Determine which mode should be active given the currently focused element,
+   * mirroring the logic that runs automatically on `focusin` events.
+   */
+  #compute_focus_mode(
+    target: HTMLElement | null,
+    current_mode: GlideMode | undefined,
+  ): GlideMode {
+    if (target?.getAttribute("anonid") === GLIDE_COMMANDLINE_INPUT_ANONID) {
+      return "command";
+    }
+
+    if (target && DOM.is_text_editable(target)) {
+      return "insert";
+    }
+
+    if (target && DOM.is_video_element(target)) {
+      return "insert";
+    }
+
+    if (current_mode === "visual") {
+      return "visual";
+    }
+
+    return "normal";
+  }
+
+  /**
+   * Re-derive the mode from the currently focused element and switch to it if
+   * it differs from the current one.
+   *
+   * Unlike the automatic `focusin` detection, this is an explicit user action
+   * so the mode change is forced and applies unconditionally, even when
+   * `glide.o.switch_mode_on_focus` is `false` or we're in `ignore` mode.
+   */
+  #reset_mode(): void {
+    const current_mode = this.state?.mode;
+    const target = this.#get_active_element();
+    const new_mode = this.#compute_focus_mode(target, current_mode);
+    if (new_mode !== current_mode) {
+      this.#change_mode(new_mode, /* force */ true);
+    }
   }
 
   #expect_editor(seq: string): nsIEditor {
@@ -880,36 +951,14 @@ export class GlideHandlerChild extends JSWindowActorChild<
         }
 
         const current_mode = this.state?.mode;
-        if (current_mode === "ignore") {
-          // automatic mode switching is disabled in `ignore` mode
+        if (this.#switch_mode_disabled) {
+          // automatic mode switching is disabled in the current mode (e.g. `ignore`)
           return;
         }
 
         this._log.debug("current mode", current_mode ?? "unset");
 
-        function get_new_mode(): GlideMode {
-          if (
-            target.getAttribute("anonid") === GLIDE_COMMANDLINE_INPUT_ANONID
-          ) {
-            return "command";
-          }
-
-          if (DOM.is_text_editable(target)) {
-            return "insert";
-          }
-
-          if (DOM.is_video_element(target)) {
-            return "insert";
-          }
-
-          if (current_mode === "visual") {
-            return "visual";
-          }
-
-          return "normal";
-        }
-
-        const new_mode = get_new_mode();
+        const new_mode = this.#compute_focus_mode(target, current_mode);
         if (new_mode !== this.state?.mode) {
           this.#change_mode(new_mode, false);
         }
@@ -917,7 +966,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
         break;
       }
       case "blur": {
-        if (this.state?.mode !== "normal" && this.state?.mode !== "ignore") {
+        if (this.state?.mode !== "normal" && !this.#switch_mode_disabled) {
           this.#change_mode("normal", false);
         }
         break;

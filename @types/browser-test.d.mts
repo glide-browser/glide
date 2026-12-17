@@ -29,7 +29,7 @@ declare global {
    * store how long it took to happen originally, and then wait for that number of frames in the
    * negative case.
    */
-  function waiter<V>(getter: () => V): GlideTestWaiter<V extends Promise<infer U> ? U : V>;
+  function waiter<V>(getter: () => V): GlideTestWaiter<Awaited<V>>;
 
   /**
    * Returns a promise that will resolve when the given function returns a truthy value.
@@ -45,7 +45,10 @@ declare global {
    *
    * This is the same as `glide.keys.send()`.
    */
-  function keys<const Keys>(keyseq: $keymapcompletions.T<Keys>): Promise<void>;
+  function keys<const Keys>(
+    keyseq: $keymapcompletions.T<Keys>,
+    opts?: glide.KeySendOptions & { interval_frames?: number },
+  ): Promise<void>;
 
   function wait_for_mode(modde: GlideMode, name?: string): Promise<void>;
 
@@ -58,6 +61,7 @@ declare global {
    * Like `is()` but compares by stringifying to JSON first.
    */
   function isjson<V>(a: V, b: NoInfer<V>, name?: string): void;
+  function isfuzzy(a: number, b: number, epsilon: number, name?: string): void;
   function isnot(a: unknown, b: unknown, name?: string): void;
   function ok(a: unknown, name?: string): asserts a;
   function notok(
@@ -66,6 +70,8 @@ declare global {
   ): asserts a is false | 0 | 0n | "" | null | undefined;
   function add_task(fn: (() => void) | (() => Promise<void>)): BoundTestTask;
   function add_setup(fn: (() => void) | (() => Promise<void>)): void;
+  function registerCleanupFunction(fn: () => void): void;
+  function requestLongerTimeout(factor: number): void;
 
   function sleep_frames(count: number): Promise<void>;
   function sleep_forever(): Promise<void>;

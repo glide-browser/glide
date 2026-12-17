@@ -193,6 +193,24 @@ export const GLIDE_EXCOMMANDS = [
     args_schema: { tab_id: { type: "integer", required: false, position: 0 } } as const satisfies ArgumentsSchema,
     repeatable: false,
   },
+  {
+    name: "tab_pin_toggle",
+    description: "Pin or unpin the current tab",
+    content: false,
+    repeatable: true,
+  },
+  {
+    name: "tab_reopen",
+    description: "Open the last closed tab",
+    content: false,
+    repeatable: true,
+  },
+  {
+    name: "tab_duplicate",
+    description: "Duplicate the current tab",
+    content: false,
+    repeatable: true,
+  },
 
   {
     name: "commandline_show",
@@ -254,6 +272,9 @@ export const GLIDE_EXCOMMANDS = [
 
   { name: "go_up", description: "Go up the URL hierarchy", content: false, repeatable: true },
   { name: "go_to_root", description: "Go to the root of the current URL", content: false, repeatable: true },
+
+  { name: "go_next", description: "Follow the link labeled next or >", content: false, repeatable: true },
+  { name: "go_previous", description: "Follow the link labeled previous or <", content: false, repeatable: true },
 
   {
     name: "mode_change",
@@ -334,6 +355,19 @@ export const GLIDE_EXCOMMANDS = [
     repeatable: false,
   },
 
+  {
+    name: "scroll_half_page_down",
+    description: "Scroll down by half a page (0.5 * the size of the viewport)",
+    content: false,
+    repeatable: false,
+  },
+  {
+    name: "scroll_half_page_up",
+    description: "Scroll up by half a page (0.5 * the size of the viewport)",
+    content: false,
+    repeatable: false,
+  },
+
   // TODO
   // {
   //   name: "bookmark",
@@ -352,6 +386,14 @@ export const GLIDE_EXCOMMANDS = [
     args_schema: {
       filter: { type: { enum: ["last"] }, required: true, position: 0 },
     } as const satisfies ArgumentsSchema,
+  },
+
+  {
+    name: "mode_reset",
+    description:
+      "Reset the mode to whatever the currently focused element implies. Note this always applies, even from `ignore` mode",
+    content: true,
+    repeatable: false,
   },
 
   {
@@ -408,6 +450,7 @@ export const GLIDE_EXCOMMANDS = [
             "B",
             "I",
             "0",
+            "^",
             "$",
             "{",
             "}",

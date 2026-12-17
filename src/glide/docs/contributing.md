@@ -97,7 +97,7 @@ pnpm fmt
 Glide inherits a lot of concepts from Firefox, for a quick primer:
 
 1. The main way to interact with the Firefox build system is through the [`mach`](https://firefox-source-docs.mozilla.org/mach/usage.html) CLI, accessible through `pnpm mach`.
-2. Tests are written using [mochitest](https://firefox-source-docs.mozilla.org/testing/browser-chrome/index.html) and can be invoked with `pnpm mach test glide`. More details [here](#tests).
+2. Tests are written using [mochitest](https://firefox-source-docs.mozilla.org/testing/browser-chrome/index.html) and can be invoked with `pnpm test`. More details [here](#tests).
 3. Files are included in the Firefox build through [JAR Manifests](https://firefox-source-docs.mozilla.org/build/buildsystem/jar-manifests.html).
 4. All interaction with web content is centralised to a single [JS Actor](#js-actors) that we define, [`GlideHandlerChild`](/src/glide/browser/actors/GlideHandlerChild.sys.mts).
 5. JS imports must use Firefox's [`ChromeUtils.importESModule()`](https://firefox-source-docs.mozilla.org/jsloader/system-modules.html), types can be imported with `import type { .. } from '...'`.
@@ -151,15 +151,15 @@ The config file in `src/glide.ts` will take precedence over the user-wide config
 
 ### Tests
 
-Tests are written using [mochitest](https://firefox-source-docs.mozilla.org/dom/ipc/jsactors.html) and located in [`path:src/glide/browser/base/content/test/`](/src/glide/browser/base/content/test/).
+Tests are written using [mochitest](https://firefox-source-docs.mozilla.org/dom/ipc/jsactors.html) and located in [`path:src/glide/browser/base/content/test/`](/src/glide/browser/base/content/test/), plus the gemini protocol tests in [`path:src/browser/components/gemini/test/`](/src/browser/components/gemini/test/).
 
 You can run all Glide's tests with:
 
 ```bash
 pnpm test
-# or
-pnpm mach test glide
 ```
+
+Note that `pnpm mach test glide` only runs the tests under `path:src/glide/`. If you add tests anywhere else, add their directory to the `test` script in `path:package.json` too, otherwise they won't be run.
 
 By default, tests run in a full browser window, however this means that you cannot do anything else while the tests are running. Instead, you can run tests in the background with:
 
@@ -282,11 +282,21 @@ file:///path-to-glide-directory/src/glide/docs/dist/contributing.html
 >
 > You can also run _just_ the .md -> .html build step in watch mode with `pnpm dev:docs`.
 
-### Debugging Hints
+### Debugging hints
 
 When debugging hints, the hint popups will disappear when you try to inspect them with the [Browser Toolbox](https://firefox-source-docs.mozilla.org/devtools-user/browser_toolbox/index.html). To prevent this, you can disable popup auto-hide in the Browser Toolbox, see the [Firefox docs](https://firefox-source-docs.mozilla.org/devtools-user/browser_toolbox/index.html#debugging-popups) for how to do so.
 
 Now, hints will only be cleared once activated or when `<Esc>` is pressed.
+
+### Debugging errors
+
+In some cases Firefox will report error codes that are not easy to find; in that case the following snippet may be helpful, just replace `0x805a3ff2` with your error code.
+
+```typescript {% check="false" %}
+Cc["@mozilla.org/nss_errors_service;1"].getService(
+  Ci.nsINSSErrorsService,
+).getErrorMessage(0x805a3ff2);
+```
 
 ## Concepts
 
@@ -318,3 +328,5 @@ GlideBrowser.get_focused_actor().send_async_message(
   },
 );
 ```
+
+Every actor is registered in `path:src/browser/components/DesktopActorRegistry-sys-mjs.patch`.

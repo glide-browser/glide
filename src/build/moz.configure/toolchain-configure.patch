@@ -1,0 +1,13 @@
+diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
+index 49f12437463c2deb174ad55b5a8e913832f8f7e2..8606fd1d061a44570e4f1dcc944afcd457356ab5 100644
+--- a/build/moz.configure/toolchain.configure
++++ b/build/moz.configure/toolchain.configure
+@@ -252,7 +252,7 @@ with only_when(host_is_osx | target_is_osx):
+     )
+ 
+     def mac_sdk_min_version():
+-        return "27.2"
++        return "26.0"
+ 
+     @depends(
+         "--with-macos-sdk",

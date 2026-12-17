@@ -12,9 +12,11 @@ import type { Jumplist } from "./plugins/jumplist.mts";
 import type { Sandbox } from "./sandbox.mts";
 import type { ExtensionContentFunction } from "./utils/ipc.mts";
 
-const { make_glide_api, make_buffer_options } = ChromeUtils.importESModule("chrome://glide/content/browser-api.mjs", {
-  global: "current",
-});
+const { CONFIG_URI } = ChromeUtils.importESModule("chrome://glide/content/browser-constants.mjs");
+const { make_glide_api, make_buffer_options, firefox_addon_to_glide } = ChromeUtils.importESModule(
+  "chrome://glide/content/browser-api.mjs",
+  { global: "current" },
+);
 const DefaultKeymaps = ChromeUtils.importESModule("chrome://glide/content/plugins/keymaps.mjs", { global: "current" });
 const { GlideBrowserDev } = ChromeUtils.importESModule("chrome://glide/content/browser-dev.mjs", { global: "current" });
 const Keys = ChromeUtils.importESModule("chrome://glide/content/utils/keys.mjs", { global: "current" });
@@ -34,6 +36,7 @@ const TSBlank = ChromeUtils.importESModule("chrome://glide/content/bundled/ts-bl
 const { redefine_getter } = ChromeUtils.importESModule("chrome://glide/content/utils/objects.mjs");
 const { create_sandbox } = ChromeUtils.importESModule("chrome://glide/content/sandbox.mjs");
 const { Messenger } = ChromeUtils.importESModule("chrome://glide/content/browser-messenger.mjs", { global: "current" });
+const Autocmds = ChromeUtils.importESModule("chrome://glide/content/browser-autocmds.mjs", { global: "current" });
 const { JSONFile } = ChromeUtils.importESModule("resource://gre/modules/JSONFile.sys.mjs");
 const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
 
@@ -80,11 +83,6 @@ class GlideBrowserClass {
   #startup_listeners = new Set<() => void>();
   #startup_finished: boolean = false;
 
-  // note: this URI doesn't actually exist but defining it like this
-  //       means that devtools can resolve stack traces and show the
-  //       config contents
-  #config_uri = "chrome://glide/config/glide.ts";
-
   autocmds: {
     [K in glide.AutocmdEvent]?: {
       pattern: glide.AutocmdPatterns[K];
@@ -118,8 +116,21 @@ class GlideBrowserClass {
       observe() {
         GlideBrowser._log.debug("browser-idle-startup-tasks-finished observer called");
 
-        GlideBrowser.#_check_mirrored_document_mutations();
-        DocumentMirror.mirror_into_document(document, GlideBrowser._hidden_browser.browsingContext.window!.document!);
+        // this pref is set to `true` when running the mochitest tests, we branch
+        // on it for error handling so that tests will hard error on any errors so
+        // they aren't just lost to the ether like they would be when running the browser
+        // normally, as we don't want to error early and not register some state.
+        const testing = Services.prefs.getBoolPref("devtools.testing", false);
+
+        try {
+          GlideBrowser.#_check_mirrored_document_mutations();
+          DocumentMirror.mirror_into_document(document, GlideBrowser._hidden_browser.browsingContext.window!.document!);
+        } catch (err) {
+          if (testing) {
+            throw err;
+          }
+          console.error(err);
+        }
 
         GlideBrowser.#startup_finished = true;
 
@@ -127,19 +138,34 @@ class GlideBrowserClass {
         GlideBrowser.#startup_listeners.clear();
 
         for (const listener of listeners) {
-          listener();
+          try {
+            listener();
+          } catch (err) {
+            if (testing) {
+              throw err;
+            }
+            console.error(err);
+          }
         }
-
-        GlideBrowser.add_state_change_listener(GlideBrowser.#state_change_autocmd);
-
-        GlideBrowserDev.init();
-
-        gBrowser.addProgressListener(GlideBrowser.progress_listener);
 
         Services.obs.removeObserver(startup_observer, "browser-idle-startup-tasks-finished");
       },
     };
     Services.obs.addObserver(startup_observer, "browser-idle-startup-tasks-finished");
+
+    Services.els.addListenerChangeListener(DocumentMirror.make_listener_change_observer());
+
+    this.on_startup(() => {
+      GlideBrowser.add_state_change_listener(GlideBrowser.#state_change_autocmd);
+    });
+
+    this.on_startup(() => {
+      GlideBrowserDev.init();
+    });
+
+    this.on_startup(() => {
+      gBrowser.addProgressListener(GlideBrowser.progress_listener);
+    });
 
     this.on_startup(() => {
       // check for extension errors every 500ms as there are no listeners we can register
@@ -169,29 +195,7 @@ class GlideBrowserClass {
 
     this.on_startup(async () => {
       await config_promise;
-
-      const results = await Promise.allSettled((GlideBrowser.autocmds.WindowLoaded ?? []).map(cmd =>
-        (async () => {
-          const cleanup = await cmd.callback({});
-          if (typeof cleanup === "function") {
-            throw new Error("WindowLoaded autocmds cannot define cleanup functions");
-          }
-        })()
-      ));
-
-      for (const result of results) {
-        if (result.status === "fulfilled") {
-          continue;
-        }
-
-        GlideBrowser._log.error(result.reason);
-        const loc = GlideBrowser.#clean_stack(result.reason, "init/") ?? "<unknown>";
-        GlideBrowser.add_notification("glide-autocmd-error", {
-          label: `Error occurred in WindowLoaded autocmd \`${loc}\` - ${result.reason}`,
-          priority: MozElements.NotificationBox.prototype.PRIORITY_CRITICAL_HIGH,
-          buttons: [GlideBrowser.remove_all_notifications_button],
-        });
-      }
+      await Autocmds.invoke("WindowLoaded", { register_cleanup: null, args: {} });
     });
 
     // store a bit indicating all Glide versions the current profile has used so that
@@ -210,6 +214,29 @@ class GlideBrowserClass {
 
     this.on_startup(async () => {
       await this._setup_scroll_breaking_change_notification();
+    });
+
+    this.on_startup(async () => {
+      const listener: AddonManagerListener = {
+        async onInstalled(addon) {
+          await config_promise;
+
+          Autocmds.invoke("AddonInstalled", {
+            register_cleanup: null,
+            args: { addon: firefox_addon_to_glide(addon) },
+            matches(pattern, args) {
+              if (pattern === "*") {
+                return true;
+              }
+              return pattern === args.addon.id;
+            },
+          });
+        },
+      };
+
+      AddonManager.addAddonListener(listener);
+      // note: unsure if this is strictly necessary or not
+      window.addEventListener("unload", () => AddonManager.removeAddonListener(listener));
     });
   }
 
@@ -233,30 +260,7 @@ class GlideBrowserClass {
 
     this.on_startup(async () => {
       await extension_startup;
-
-      this._log.debug("[autocmds] emitting ConfigLoaded");
-      const results = await Promise.allSettled((GlideBrowser.autocmds.ConfigLoaded ?? []).map(cmd =>
-        (async () => {
-          const cleanup = await cmd.callback({});
-          if (typeof cleanup === "function") {
-            throw new Error("ConfigLoaded autocmds cannot define cleanup functions");
-          }
-        })()
-      ));
-
-      for (const result of results) {
-        if (result.status === "fulfilled") {
-          continue;
-        }
-
-        GlideBrowser._log.error(result.reason);
-        const loc = GlideBrowser.#clean_stack(result.reason, "init/") ?? "<unknown>";
-        GlideBrowser.add_notification("glide-autocmd-error", {
-          label: `Error occurred in ConfigLoaded autocmd \`${loc}\` - ${result.reason}`,
-          priority: MozElements.NotificationBox.prototype.PRIORITY_CRITICAL_HIGH,
-          buttons: [GlideBrowser.remove_all_notifications_button],
-        });
-      }
+      await Autocmds.invoke("ConfigLoaded", { register_cleanup: null, args: {} });
     });
 
     this.on_startup(() => {
@@ -442,6 +446,16 @@ class GlideBrowserClass {
     this.#user_cmds = new Map();
     this.#sandbox = null;
 
+    const key_passthrough_waiters = this.next_key_passthrough_waiters;
+    this.next_key_passthrough_waiters = [];
+    for (const waiter of key_passthrough_waiters) {
+      waiter.reject(new Error("Pending `keys.next_passthrough()` promise was cancelled due to a config reload"));
+    }
+    if (this.next_key_waiter) {
+      this.next_key_waiter.reject(new Error("Pending `keys.next()` promise was cancelled due to a config reload"));
+      this.next_key_waiter = null;
+    }
+
     const callbacks = this.#reload_config_callbacks;
     this.#reload_config_callbacks = [];
     for (const callback of callbacks) {
@@ -484,9 +498,11 @@ class GlideBrowserClass {
     // builtin modes
     this.api.modes.register("normal", { caret: "block" });
     this.api.modes.register("visual", { caret: "block" });
-    this.api.modes.register("ignore", { caret: "line" });
+    this.api.modes.register("ignore", { caret: "line", switch_mode_on_focus: false });
     this.api.modes.register("insert", { caret: "line" });
-    this.api.modes.register("command", { caret: "line" });
+    // auto mode switching here has a race condition with the manual mode switching that the `close()` handler
+    // does in the command line implementation.
+    this.api.modes.register("command", { caret: "line", switch_mode_on_focus: false });
     this.api.modes.register("op-pending", { caret: "underline" });
 
     const sandbox = this.config_sandbox;
@@ -526,7 +542,7 @@ class GlideBrowserClass {
 
     try {
       const config_js = TSBlank.default(config_str);
-      Cu.evalInSandbox(config_js, sandbox, null, this.#config_uri, 1, false);
+      Cu.evalInSandbox(config_js, sandbox, null, CONFIG_URI, 1, false);
     } catch (err) {
       this._log.error(err);
 
@@ -551,15 +567,24 @@ class GlideBrowserClass {
       this,
       "_extension_startup_promise",
       new Promise<void>((resolve) => {
+        const extension = this.extension;
+
+        // If the extension background context is available then the extension is already ready,
+        // so resolve immediately as our listener below would never be called.
+        if (extension.backgroundContext) {
+          resolve();
+          return;
+        }
+
         const listener = (_: unknown, context: WebExtensionBackgroundContext) => {
           this._log.debug(`extension-proxy-context-load called with viewType = ${context.viewType}`);
           if (context.viewType === "background") {
             resolve();
-            this.extension.off("extension-proxy-context-load", listener);
+            extension.off("extension-proxy-context-load", listener);
           }
         };
 
-        this.extension.on("extension-proxy-context-load", listener);
+        extension.on("extension-proxy-context-load", listener);
       }),
     );
   }
@@ -662,58 +687,25 @@ class GlideBrowserClass {
     new_state: State,
     old_state: Omit<State, "mode"> & { mode: GlideMode | null },
   ) {
-    const cmds = GlideBrowser.autocmds.ModeChanged ?? [];
-    if (!cmds.length) {
-      return;
-    }
+    await Autocmds.invoke("ModeChanged", {
+      register_cleanup: null,
+      args: { new_mode: new_state.mode, old_mode: old_state.mode },
 
-    const args: glide.AutocmdArgs["ModeChanged"] = { new_mode: new_state.mode, old_mode: old_state.mode };
-
-    // TODO: display errors as they come in
-    const results = await Promise.allSettled(cmds.map(cmd =>
-      (async () => {
-        if (cmd.pattern !== "*") {
-          const [left, right] = cmd.pattern.split(":") as Split<
-            typeof cmd.pattern,
-            ":"
-          >;
-
-          if (left !== "*" && left !== old_state.mode) {
-            // no match
-            return;
-          }
-
-          if (right !== "*" && right !== new_state.mode) {
-            // no match
-            return;
-          }
+      matches(pattern): boolean {
+        if (pattern === "*") {
+          return true;
         }
 
-        const cleanup = await cmd.callback(args);
-        if (typeof cleanup === "function") {
-          throw new Error("ModeChanged autocmds cannot define cleanup functions");
+        const [left, right] = pattern.split(":") as Split<typeof pattern, ":">;
+        if (left !== "*" && left !== old_state.mode) {
+          return false;
         }
-      })()
-    ));
-
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        continue;
-      }
-
-      GlideBrowser._log.error(result.reason);
-
-      // TODO: if there are many errors this would be overwhelming...
-      //       maybe limit the number of errors we display at once?
-
-      const loc = GlideBrowser.#clean_stack(result.reason, "#state_change_autocmd")
-        ?? "<unknown>";
-      GlideBrowser.add_notification("glide-autocmd-error", {
-        label: `Error occurred in ModeChanged autocmd \`${loc}\` - ${result.reason}`,
-        priority: MozElements.NotificationBox.prototype.PRIORITY_CRITICAL_HIGH,
-        buttons: [GlideBrowser.remove_all_notifications_button],
-      });
-    }
+        if (right !== "*" && right !== new_state.mode) {
+          return false;
+        }
+        return true;
+      },
+    });
   }
 
   flush_pending_error_notifications() {
@@ -894,77 +886,29 @@ class GlideBrowserClass {
   }
 
   async invoke_commandlineexit_autocmd() {
-    const results = await Promise.allSettled((GlideBrowser.autocmds.CommandLineExit ?? []).map(cmd =>
-      (async () => {
-        const cleanup = await cmd.callback({});
-        if (typeof cleanup === "function") {
-          throw new Error("CommandLineExit autocmds cannot define cleanup functions");
-        }
-      })()
-    ));
-
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        continue;
-      }
-
-      GlideBrowser._log.error(result.reason);
-      const loc = GlideBrowser.#clean_stack(result.reason, "init/") ?? "<unknown>";
-      GlideBrowser.add_notification("glide-autocmd-error", {
-        label: `Error occurred in CommandLineExit autocmd \`${loc}\` - ${result.reason}`,
-        priority: MozElements.NotificationBox.prototype.PRIORITY_CRITICAL_HIGH,
-        buttons: [GlideBrowser.remove_all_notifications_button],
-      });
-    }
+    await Autocmds.invoke("CommandLineExit", { register_cleanup: null, args: {} });
   }
 
   async #invoke_urlenter_autocmd(location: nsIURI) {
-    const cmds = GlideBrowser.autocmds.UrlEnter ?? [];
-    if (!cmds.length) {
-      return;
-    }
-
-    const args: glide.AutocmdArgs["UrlEnter"] = {
-      url: location.spec,
-      get tab_id() {
-        return assert_present(
-          GlideBrowser.extension.tabManager.getWrapper(gBrowser.selectedTab),
-          "could not resolve tab wrapper",
-        ).id;
+    await Autocmds.invoke("UrlEnter", {
+      args: {
+        url: location.spec,
+        get tab_id() {
+          return assert_present(
+            GlideBrowser.extension.tabManager.getWrapper(gBrowser.selectedTab),
+            "could not resolve tab wrapper",
+          ).id;
+        },
       },
-    };
 
-    const results = await Promise.allSettled(cmds.map(cmd =>
-      (async () => {
-        if (!GlideBrowser.#test_url_autocmd_pattern(cmd.pattern, location)) {
-          return;
-        }
+      matches(pattern) {
+        return GlideBrowser.#test_url_autocmd_pattern(pattern, location);
+      },
 
-        const cleanup = await cmd.callback(args);
-        if (typeof cleanup === "function") {
-          GlideBrowser.buffer_cleanups.push({ callback: cleanup, source: "UrlEnter cleanup" });
-        }
-      })()
-    ));
-
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        continue;
-      }
-
-      GlideBrowser._log.error(result.reason);
-
-      // TODO: if there are many errors this would be overwhelming...
-      //       maybe limit the number of errors we display at once?
-
-      const loc = GlideBrowser.#clean_stack(result.reason, "#invoke_urlenter_autocmd")
-        ?? "<unknown>";
-      GlideBrowser.add_notification("glide-autocmd-error", {
-        label: `Error occurred in UrlEnter autocmd \`${loc}\` - ${result.reason}`,
-        priority: MozElements.NotificationBox.prototype.PRIORITY_CRITICAL_HIGH,
-        buttons: [GlideBrowser.remove_all_notifications_button],
-      });
-    }
+      register_cleanup(cleanup) {
+        GlideBrowser.buffer_cleanups.push({ callback: cleanup, source: "UrlEnter cleanup" });
+      },
+    });
   }
 
   #test_url_autocmd_pattern(
@@ -1053,7 +997,7 @@ class GlideBrowserClass {
       )
       ? err.stack
         .slice(0, err.stack.indexOf(`\n${up_to_func_name}`))
-        .replace(this.#config_uri, "glide.ts")
+        .replace(CONFIG_URI, "glide.ts")
       : null;
   }
 
@@ -1357,11 +1301,12 @@ class GlideBrowserClass {
    * See `glide_content_functions` in `engine/toolkit/components/extensions/ExtensionChild.sys.mjs`.
    */
   #clear_extension_content_function(props: { id: number }) {
-    const child_id = GlideBrowser.extension.backgroundContext?.childId;
+    const child_id = GlideBrowser.extension?.backgroundContext?.childId;
     if (!child_id) {
-      throw new Error(
-        "Tried to access `browser` too early in startup. You should wrap this call in a resource://glide-docs/autocmds.html#configloaded autocmd",
-      );
+      // this could happen if the builtin addon's background context is already being torn down / restarted,
+      // in which case there is nothing to clean up.
+      GlideBrowser._log.debug(`Not clearing extension content function \`${props.id}\`, no background context`);
+      return;
     }
 
     // This hits `toolkit/components/extensions/ExtensionChild.sys.mjs::ChildAPIManager::recvRunListener`
@@ -1438,7 +1383,9 @@ class GlideBrowserClass {
     return this.state_listeners.delete(cb);
   }
 
-  _modes: { [k in GlideMode]: { caret: "block" | "line" | "underline" } } = {} as any;
+  _modes: {
+    [k in GlideMode]: { caret: "block" | "line" | "underline"; switch_mode_on_focus?: boolean };
+  } = {} as any;
 
   get mode_names(): GlideMode[] {
     return Object.keys(this._modes) as GlideMode[];
@@ -1503,7 +1450,35 @@ class GlideBrowserClass {
     requestAnimationFrame(animate);
   }
 
+  /**
+   * Re-broadcasts the current {@link State} to all content processes.
+   *
+   * Some values derived from the state are cached in each content process, e.g.
+   * whether automatic mode switching is disabled (see {@link is_mode_switching_disabled}),
+   * which depends on the `switch_mode_on_focus` option in addition to the current mode.
+   * When such an option changes *without* a mode change, we need to re-broadcast the
+   * state so those caches don't go stale.
+   */
+  resync_state(): void {
+    for (const listener of this.state_listeners) {
+      if (listener === this.#state_change_autocmd) {
+        // the mode hasn't changed, so don't fire mode-change autocmds
+        continue;
+      }
+      listener(this.state, this.state, undefined);
+    }
+  }
+
   #update_mode_ui() {
+    GlideBrowser.api.styles.add(
+      `
+				:root {
+					--glide-current-mode-color: var(--glide-mode-${this.state.mode})
+				}
+			`,
+      { id: "$glide-current-mode-color", overwrite: true },
+    );
+
     const element = document!.getElementById("glide-toolbar-mode-button");
     if (!element) {
       // user removed it from the toolbar
@@ -1511,10 +1486,6 @@ class GlideBrowserClass {
     }
 
     element.childNodes[0]!.textContent = this.state.mode;
-    (element as HTMLElement).style.setProperty(
-      "--toolbarbutton-icon-fill-attention",
-      `var(--glide-mode-${this.state.mode})`,
-    );
   }
 
   #on_blur() {
@@ -1544,9 +1515,11 @@ class GlideBrowserClass {
   keydown_event_results = new Map<string, { default_prevented: boolean }>();
   next_key_waiter: {
     resolve: (event: glide.KeyEvent) => void;
+    reject: (reason?: unknown) => void;
   } | null = null;
   next_key_passthrough_waiters: Array<{
     resolve: (event: glide.KeyEvent) => void;
+    reject: (reason?: unknown) => void;
   }> = [];
 
   /**
@@ -1599,37 +1572,13 @@ class GlideBrowserClass {
   #partial_mapping_waiter_id: number | null = null;
 
   async #invoke_keystatechanged_autocmd(props: glide.AutocmdArgs["KeyStateChanged"]) {
-    const cmds = GlideBrowser.autocmds.KeyStateChanged ?? [];
-    if (!cmds.length) {
-      return;
-    }
-
-    const results = await Promise.allSettled(cmds.map(cmd =>
-      (async () => {
-        const cleanup = await cmd.callback({
-          ...props,
-          sequence: props.sequence.map(element => element === GlideBrowser.api.g.mapleader ? "<leader>" : element),
-        });
-        if (cleanup) {
-          throw new Error("ModeChanged autocmds cannot define cleanup functions");
-        }
-      })()
-    ));
-
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        continue;
-      }
-
-      GlideBrowser._log.error(result.reason);
-
-      const loc = GlideBrowser.#clean_stack(result.reason, "#invoke_keystatechanged_autocmd") ?? "<unknown>";
-      GlideBrowser.add_notification("glide-autocmd-error", {
-        label: `Error occurred in KeyStateChanged autocmd \`${loc}\` - ${result.reason}`,
-        priority: MozElements.NotificationBox.prototype.PRIORITY_CRITICAL_HIGH,
-        buttons: [GlideBrowser.remove_all_notifications_button],
-      });
-    }
+    await Autocmds.invoke("KeyStateChanged", {
+      register_cleanup: null,
+      args: {
+        ...props,
+        sequence: props.sequence.map(element => element === GlideBrowser.api.g.mapleader ? "<leader>" : element),
+      },
+    });
   }
 
   async #on_keydown(event: KeyboardEvent) {
@@ -1844,8 +1793,12 @@ class GlideBrowserClass {
     return sandbox_event;
   }
 
+  /** properties that are and should only be used for testing purposes */
+  testing: { override_os?: typeof glide["ctx"]["os"] } = {};
+
   is_mode_switching_disabled(): boolean {
-    return this.state.mode === "ignore" || !this.api.options.get("switch_mode_on_focus");
+    const enabled = this._modes[this.state.mode]?.switch_mode_on_focus ?? this.api.options.get("switch_mode_on_focus");
+    return !enabled;
   }
 
   async #on_fullscreen_enter() {
@@ -1891,10 +1844,10 @@ class GlideBrowserClass {
   }
 
   get_content_actor(): GlideHandlerParent {
-    let tab_browser = gBrowser.selectedBrowser;
+    const tab_browser = assert_present(gBrowser.selectedBrowser);
     let content_wgp = assert_present(
       tab_browser.browsingContext
-        .currentWindowGlobal as typeof windowGlobalChild,
+        ?.currentWindowGlobal as typeof windowGlobalChild,
     );
 
     // we can't use `.getExistingActor()` as the actor may not have been loaded
@@ -1904,10 +1857,10 @@ class GlideBrowserClass {
   }
 
   get_docs_actor(): GlideDocsParent {
-    let tab_browser = gBrowser.selectedBrowser;
+    const tab_browser = assert_present(gBrowser.selectedBrowser);
     let content_wgp = assert_present(
       tab_browser.browsingContext
-        .currentWindowGlobal as typeof windowGlobalChild,
+        ?.currentWindowGlobal as typeof windowGlobalChild,
     );
     return content_wgp.getActor("GlideDocs") as any as GlideDocsParent;
   }
@@ -1984,9 +1937,11 @@ class GlideBrowserClass {
     let browser = gBrowser.getBrowserForTab(tab);
 
     let glide_commandline = document!.createXULElement("glide-commandline") as GlideCommandLine;
-
-    browser.parentNode.insertAdjacentElement("afterend", glide_commandline);
-
+    const parent_node = browser.parentNode as HTMLElement | null;
+    if (!parent_node) {
+      throw new Error("Could not create commandline element");
+    }
+    parent_node.insertAdjacentElement("afterend", glide_commandline);
     await new Promise(r => requestAnimationFrame(r));
 
     if (window.closed || tab.closing) {

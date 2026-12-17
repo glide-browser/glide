@@ -7,6 +7,7 @@
 
 declare var gBrowser: GlobalBrowser.GlobalBrowser;
 declare var gNotificationBox: GlobalBrowser.NotificationBox;
+declare var gURLBar: { value: string; focused: boolean; searchMode: { engineName?: string } | null };
 
 declare var FileUtils: MockedExports.KnownModules["resource://gre/modules/FileUtils.sys.mjs"]["FileUtils"];
 declare var AppMenuNotifications:
@@ -46,7 +47,7 @@ declare type _AddonManager =
 interface AddonManager extends _AddonManager {}
 
 declare type TypedJSONFile<Data> =
-  & Omit<InstanceType<typeof import("../engine/toolkit/modules/JSONFile.sys.mjs")["JSONFile"]>, "data">
+  & Omit<InstanceType<typeof import("../src/glide/generated/toolkit/modules/JSONFile.sys.d.mts").JSONFile>, "data">
   & { data: Data };
 
 /**
@@ -55,32 +56,101 @@ declare type TypedJSONFile<Data> =
  * This is a very small representation of the available APIs.
  */
 declare namespace GlobalBrowser {
+  interface MozTabSplitViewWrapper extends XULElement {
+    splitViewId: number;
+    tabs: BrowserTab[];
+    hasActiveTab: boolean;
+    visible: boolean;
+    pinned: false;
+    group: MozTabbrowserGroup | null;
+    shouldMoveAllTabsAtOnce: boolean;
+    state: { id: number; numberOfTabs: number };
+    addTabs(tabs: BrowserTab[], options?: { isSessionRestore?: boolean; indexOfReplacedTab?: number }): void;
+    unsplitTabs(trigger?: string): void;
+    replaceTab(tabToReplace: BrowserTab, newTab: BrowserTab): void;
+    reverseTabs(trigger?: string): void;
+    close(trigger?: string): void;
+    resetRightPanelWidth(): void;
+    panels: XULElement[];
+  }
+
+  interface AddTabSplitViewOptions {
+    id?: number;
+    insertBefore?: MozTabbrowserTab;
+    trigger?: "menu_add" | "menu_open" | "alt_click" | null;
+  }
+
+  interface AddTabOptions {
+    allowInheritPrincipal?: boolean;
+    allowThirdPartyFixup?: boolean;
+    bulkOrderedOpen?: boolean;
+    charset?: string;
+    createLazyBrowser?: boolean;
+    eventDetail?: object;
+    focusUrlBar?: boolean;
+    forceNotRemote?: boolean;
+    forceAllowDataURI?: boolean;
+    fromExternal?: boolean;
+    inBackground?: boolean;
+    isCaptivePortalTab?: boolean;
+    elementIndex?: number;
+    tabIndex?: number;
+    lazyTabTitle?: string;
+    name?: string;
+    noInitialLabel?: boolean;
+    openWindowInfo?: nsIOpenWindowInfo;
+    openerBrowser?: Browser;
+    originPrincipal?: nsIPrincipal;
+    originStoragePrincipal?: nsIPrincipal;
+    ownerTab?: MozTabbrowserTab | null;
+    pinned?: boolean;
+    postData?: nsIInputStream;
+    preferredRemoteType?: string;
+    referrerInfo?: nsIReferrerInfo;
+    relatedToCurrent?: boolean;
+    initialBrowsingContextGroupId?: number;
+    skipAnimation?: boolean;
+    skipBackgroundNotify?: boolean;
+    tabGroup?: MozTabbrowserTabGroup;
+    userContextId?: number;
+    policyContainer?: unknown;
+    skipLoad?: boolean;
+    insertTab?: boolean;
+    globalHistoryOptions?: {
+      triggeringSponsoredURL?: string;
+      triggeringSponsoredURLVisitTimeMS?: number;
+      triggeringSource?: string;
+      triggeringSearchEngine?: string;
+    };
+    triggeringRemoteType?: string;
+    schemelessInput?: boolean;
+    hasValidUserGestureActivation?: boolean;
+    textDirectiveUserActivation?: boolean;
+  }
+
   interface GlobalBrowser {
     // tabs
     tabs: BrowserTab[];
-    selectedBrowser: BrowserTab | undefined;
+    selectedBrowser: Browser | undefined;
     selectedTab: BrowserTab | undefined;
     tabContainer: TabContainer;
     removeTab(tab: BrowserTab): void;
     pinTab(tab: BrowserTab): void;
     unpinTab(tab: BrowserTab): void;
+    duplicateTab(
+      tab: BrowserTab,
+      aRestoreTabImmediately?: boolean,
+      aOptions?: { inBackground?: boolean; tabIndex?: number },
+    ): void;
     getBrowserForTab(tab: BrowserTab): Browser;
     addProgressListener(listener: Partial<nsIWebProgressListener>): void;
-    // note: missing lots of opts
     // see `browser/components/tabbrowser/content/tabbrowser.js`
-    addTrustedTab(
-      uri: string,
-      opts: {
-        relatedToCurrent?: boolean;
-        inBackground?: boolean;
-      },
-    ): BrowserTab;
+    addTrustedTab(uri: string, opts: AddTabOptions): BrowserTab;
 
     currentURI: nsIURI;
 
     // split views
-    unsplitTabs(splitview: any): void;
-    addTabSplitView(tabs: BrowserTab[], opts?: { id?: string }): { splitViewId: string; tabs: BrowserTab[] } | null;
+    addTabSplitView(tabs: BrowserTab[], opts?: AddTabSplitViewOptions): MozTabSplitViewWrapper | null;
 
     // notifications
     getNotificationBox(): NotificationBox;
@@ -103,9 +173,12 @@ declare namespace GlobalBrowser {
   }
 
   /** Corresponds to the `<browser>` element */
-  interface Browser extends HTMLElement {
-    parentNode: HTMLElement;
-  }
+  declare type Browser =
+    & Omit<import("../engine/toolkit/content/widgets/browser-custom-element.mjs").MozBrowser, "currentURI">
+    & XULFrameElement
+    & {
+      readonly currentURI: nsIURI | null;
+    };
 
   /**
    * See `toolkit/content/widgets/notificationbox.js`
@@ -139,6 +212,7 @@ declare namespace GlobalBrowser {
       dismissable?: boolean,
     ): Promise<Notification>;
     removeNotification(notification: Notification): void;
+    removeAllNotifications(aImmediate?: boolean): void;
 
     getNotificationWithValue(value: string): Notification | null;
   }
@@ -185,6 +259,9 @@ declare var Cc: nsXPCComponents_Classes;
 declare var Cu: nsXPCComponents_Utils & nsIXPCComponents_Utils;
 declare var Services: JSServices;
 declare var PlacesUtils: typeof import("../engine/toolkit/components/places/PlacesUtils.sys.mjs").PlacesUtils;
+declare var SessionWindowUI:
+  typeof import("../engine/browser/components/sessionstore/SessionWindowUI.sys.mjs").SessionWindowUI;
+declare var SessionStore: typeof import("../engine/browser/components/sessionstore/SessionStore.sys.mjs").SessionStore;
 
 declare type _BroadcastConduit =
   import("../engine/toolkit/components/extensions/ConduitsParent.sys.mjs").BroadcastConduit;
@@ -238,6 +315,8 @@ declare namespace MockedExports {
     "chrome://glide/content/browser-hints.mjs": typeof import("../src/glide/browser/base/content/browser-hints.mts");
     "chrome://glide/content/browser-constants.mjs":
       typeof import("../src/glide/browser/base/content/browser-constants.mts");
+    "chrome://glide/content/browser-autocmds.mjs":
+      typeof import("../src/glide/browser/base/content/browser-autocmds.mts");
     "chrome://glide/content/browser-excmds.mjs": typeof import("../src/glide/browser/base/content/browser-excmds.mts");
     "chrome://glide/content/browser-excmds-registry.mjs":
       typeof import("../src/glide/browser/base/content/browser-excmds-registry.mts");
@@ -245,6 +324,10 @@ declare namespace MockedExports {
       typeof import("../src/glide/browser/base/content/browser-commandline.mts");
     "chrome://glide/content/browser-messenger.mjs":
       typeof import("../src/glide/browser/base/content/browser-messenger.mts");
+    "chrome://glide/content/browser-navigation.mjs":
+      typeof import("../src/glide/browser/base/content/browser-navigation.mts");
+    "chrome://glide/content/browser-keyboard.mjs":
+      typeof import("../src/glide/browser/base/content/browser-keyboard.mts");
     "chrome://glide/content/browser-api.mjs": typeof import("../src/glide/browser/base/content/browser-api.mts");
     "chrome://glide/content/browser-dev.mjs": typeof import("../src/glide/browser/base/content/browser-dev.mts");
     "chrome://glide/content/event-utils.mjs": typeof import("../src/glide/browser/base/content/event-utils.mts");
@@ -273,6 +356,7 @@ declare namespace MockedExports {
     "chrome://glide/content/bundled/ts-blank-space.mjs": {
       default: typeof import("ts-blank-space").default;
     };
+    "chrome://glide/content/bundled/dioscuri.mjs": { buffer: typeof import("dioscuri").buffer };
 
     "resource://testing-common/DOMFullscreenTestUtils.sys.mjs":
       typeof import("../engine/browser/base/content/test/fullscreen/DOMFullscreenTestUtils.sys.mjs");
@@ -282,7 +366,8 @@ declare namespace MockedExports {
       typeof import("../src/glide/browser/base/content/GlideTestUtils.sys.mts");
     "resource://testing-common/fast-check.mjs": typeof import("fast-check");
 
-    "resource://gre/modules/JSONFile.sys.mjs": typeof import("../engine/toolkit/modules/JSONFile.sys.mjs");
+    "resource://gre/modules/JSONFile.sys.mjs":
+      typeof import("../src/glide/generated/toolkit/modules/JSONFile.sys.d.mts");
     "resource://gre/modules/FileUtils.sys.mjs": typeof import("../engine/toolkit/modules/FileUtils.sys.mjs");
     "resource://gre/modules/Extension.sys.mjs":
       typeof import("../engine/toolkit/components/extensions/Extension.sys.mjs");
@@ -297,6 +382,8 @@ declare namespace MockedExports {
           };
         };
       };
+    "resource://gre/modules/ExtensionPermissions.sys.mjs":
+      typeof import("../engine/toolkit/components/extensions/ExtensionPermissions.sys.mjs");
     "resource://gre/modules/ConduitsParent.sys.mjs":
       typeof import("../engine/toolkit/components/extensions/ConduitsParent.sys.mjs");
     "resource://gre/modules/AppConstants.sys.mjs":
@@ -309,14 +396,22 @@ declare namespace MockedExports {
     "resource://devtools/client/framework/browser-toolbox/Launcher.sys.mjs":
       typeof import("../engine/devtools/client/framework/browser-toolbox/Launcher.sys.mjs");
 
+    "resource://gre/modules/XPCOMUtils.sys.mjs": typeof import("../engine/js/xpconnect/loader/XPCOMUtils.sys.mjs");
+
     "resource://gre/modules/Subprocess.sys.mjs":
       typeof import("../engine/toolkit/modules/subprocess/Subprocess.sys.mjs");
     "resource://gre/modules/LayoutUtils.sys.mjs": typeof import("../engine/toolkit/modules/LayoutUtils.sys.mjs");
     "resource://gre/modules/Timer.sys.mjs": { setTimeout: typeof setTimeout };
     "resource://gre/modules/NetUtil.sys.mjs": typeof import("../engine/netwerk/base/NetUtil.sys.mjs");
     "resource:///modules/AboutNewTab.sys.mjs": typeof import("../engine/browser/modules/AboutNewTab.sys.mjs");
+    "moz-src:///toolkit/components/search/SearchService.sys.mjs":
+      typeof import("../engine/toolkit/components/search/SearchService.sys.mjs");
     "moz-src:///toolkit/components/search/SearchUtils.sys.mjs":
       typeof import("../engine/toolkit/components/search/SearchUtils.sys.mjs");
+    "resource://services-settings/remote-settings.sys.mjs":
+      typeof import("../engine/services/settings/remote-settings.sys.mjs");
+    "moz-src:///browser/components/gemini/dist/GeminiProtocolHandler.sys.mjs":
+      typeof import("../src/browser/components/gemini/GeminiProtocolHandler.sys.mts");
   }
 
   interface ChromeUtils {
@@ -336,6 +431,7 @@ declare namespace MockedExports {
     defineModuleGetter: (target: any, variable: string, path: string) => void;
     defineESModuleGetters: (target: any, mappings: any) => void;
     generateQI(interfaces: any[]): MozQueryInterface;
+    domProcessChild: nsIDOMProcessChild | null;
   }
 }
 
@@ -406,6 +502,19 @@ interface WebExtensionPolicy {
   extension: WebExtension;
 }
 
+// see toolkit/mozapps/extensions/amManager.sys.mjs::_addAddonListener()
+interface AddonManagerListener {
+  onEnabling?(addon: Addon): void;
+  onEnabled?(addon: Addon): void;
+  onDisabling?(addon: Addon): void;
+  onDisabled?(addon: Addon): void;
+  onInstalling?(addon: Addon): void;
+  onInstalled?(addon: Addon): void;
+  onUninstalling?(addon: Addon): void;
+  onUninstalled?(addon: Addon): void;
+  onOperationCancelled?(addon: Addon): void;
+}
+
 declare var ChromeUtils: MockedExports.ChromeUtils;
 
 // note extends types in `glide/generated/@types/lib.gecko.dom.d.ts`
@@ -416,6 +525,69 @@ interface Addon {
 declare var AddonManager: AddonManager;
 
 declare class MozXULElement extends XULElement {}
+
+type FindMode = MozFindbarConstants[keyof MozFindbarConstants];
+
+interface MozFindbarConstants {
+  readonly FIND_NORMAL: 0;
+  readonly FIND_TYPEAHEAD: 1;
+  readonly FIND_LINKS: 2;
+}
+
+interface MozFindbar extends MozXULElement, MozFindbarConstants {
+  findMode: FindMode;
+  prefillWithSelection: boolean;
+  readonly hasTransactions: boolean;
+  browser: XULBrowserElement | null;
+  hidden: boolean;
+  quickFindTimeoutLength: number;
+  _highlightAll?: boolean;
+  _entireWord?: boolean;
+  _typeAheadCaseSensitive?: 0 | 1 | 2;
+  _findField: HTMLInputElement;
+  _foundMatches: HTMLLabelElement;
+  _findStatusDesc: HTMLElement;
+  _findStatusIcon: HTMLElement;
+
+  open(mode?: FindMode): boolean;
+  close(noAnim?: boolean): void;
+  clear(): void;
+  startFind(mode?: FindMode, userWantsPrefill?: boolean, currentSelection?: string): Promise<void>;
+  onFindCommand(): Promise<void>;
+  onFindAgainCommand(findPrevious: boolean): Promise<void> | undefined;
+  onFindSelectionCommand(): void;
+  toggleHighlight(highlight: boolean, fromPrefObserver?: boolean): void;
+  toggleEntireWord(entireWord: boolean, fromPrefObserver?: boolean): void;
+
+  /**
+   * Sets the findbar case-sensitivity mode.
+   *
+   * @param {number} caseSensitivity 0 - case insensitive,
+   *                                 1 - case sensitive,
+   *                                 2 - auto = case sensitive if the matching
+   *                                     string contains upper case letters.
+   * @see _shouldBeCaseSensitive
+   */
+  _setCaseSensitivity(caseSensitivity: 0 | 1 | 2): void;
+
+  /**
+   * Sets the findbar diacritic-matching mode
+   *
+   * @param {number} diacriticMatching 0 - ignore diacritics,
+   *                                   1 - match diacritics,
+   *                                   2 - auto = match diacritics if the
+   *                                       matching string contains
+   *                                       diacritics.
+   * @see _shouldMatchDiacritics
+   */
+  _setDiacriticMatching(diacriticMatching): void;
+
+  _find(value?: string): void;
+}
+
+/** may be `undefined` if the findbar has never been opened */
+declare const gFindBar: MozFindbar | undefined;
+declare const gFindBarPromise: Promise<MozFindbar>;
 
 declare interface NodeListOf<TNode extends Node> extends NodeList {
   item(index: number): TNode | null;
@@ -562,6 +734,37 @@ declare var JSWindowActorParent: {
     Queries = Record<string, GlideActorQuery>,
   >(): JSWindowActorParent<Messages, Queries>;
   isInstance: IsInstance<JSWindowActorParent>;
+};
+
+interface JSProcessActorChild<
+  Messages = Record<string, any>,
+  Queries = Record<string, GlideActorQuery>,
+> extends JSActor<Messages, Queries> {
+}
+
+declare var JSProcessActorChild: {
+  prototype: JSProcessActorChild;
+  new<
+    Messages = Record<string, any>,
+    Queries = Record<string, GlideActorQuery>,
+  >(): JSProcessActorChild<Messages, Queries>;
+  isInstance: IsInstance<JSProcessActorChild>;
+};
+
+interface JSProcessActorParent<
+  Messages = Record<string, any>,
+  Queries = Record<string, GlideActorQuery>,
+> extends JSActor<Messages, Queries> {
+  readonly manager: nsIDOMProcessParent;
+}
+
+declare var JSProcessActorParent: {
+  prototype: JSProcessActorParent;
+  new<
+    Messages = Record<string, any>,
+    Queries = Record<string, GlideActorQuery>,
+  >(): JSProcessActorParent<Messages, Queries>;
+  isInstance: IsInstance<JSProcessActorParent>;
 };
 
 //////////////////////////////////////////

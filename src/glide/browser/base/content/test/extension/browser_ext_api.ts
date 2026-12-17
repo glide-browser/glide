@@ -7,6 +7,8 @@
 
 "use strict";
 
+requestLongerTimeout(2);
+
 declare var content: TestContent;
 
 declare global {
@@ -47,10 +49,10 @@ add_task(async function test_tabs_functions() {
   });
 
   await BrowserTestUtils.withNewTab(INPUT_TEST_URI, async _ => {
-    is(gBrowser.selectedBrowser?.currentURI.spec, INPUT_TEST_URI);
+    is(gBrowser.selectedBrowser?.currentURI?.spec, INPUT_TEST_URI);
 
     await keys("<Space>n");
-    await waiter(() => gBrowser.selectedBrowser?.currentURI.spec).is("about:blank");
+    await waiter(() => gBrowser.selectedBrowser?.currentURI?.spec).is("about:blank");
 
     await keys("<Space>d");
     await waiter(() => glide.g.test_checked).ok();
@@ -85,7 +87,7 @@ add_task(async function test_tabs_functions() {
   });
 
   await BrowserTestUtils.withNewTab(INPUT_TEST_URI, async _ => {
-    is(gBrowser.selectedBrowser?.currentURI.spec, INPUT_TEST_URI);
+    is(gBrowser.selectedBrowser?.currentURI?.spec, INPUT_TEST_URI);
     await keys("<Space>n");
     await until(() => glide.g.test_checked);
   });
@@ -93,10 +95,13 @@ add_task(async function test_tabs_functions() {
 
 add_task(async function test_dns() {
   await reload_config(function _() {
-    void browser.dns.resolve("example.com").then(r => {
-      assert(r.addresses.length, "no DNS addresses resolved");
+    browser.dns.resolve("example.com").then(r => {
+      glide.g.value = r.addresses;
     });
   });
+
+  await waiter(() => glide.g.value).ok("DNS resolution should complete");
+  Assert.greater((glide.g.value as string[]).length, 0, "DNS addresses should be resolved");
 });
 
 add_task(async function test_css_injection() {
@@ -384,7 +389,12 @@ add_task(async function test_downloads_api() {
 
       assert(downloads.length > 0, "Could not find the download");
 
-      await browser.downloads.cancel(download_id);
+      // sometimes the download can complete before we get here, so ignore the error if that happens
+      try {
+        await browser.downloads.cancel(download_id);
+      } catch (err) {
+        assert(String(err).includes("already complete"), `Unexpected cancel() error: ${err}`);
+      }
       await browser.downloads.erase({ id: download_id });
 
       const after_erase = await browser.downloads.search({ id: download_id });

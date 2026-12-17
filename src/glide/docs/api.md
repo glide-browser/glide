@@ -59,6 +59,12 @@ text-decoration: none;
 [`glide.o.scroll_implementation`](#glide.o.scroll_implementation)\
 [`glide.o.native_tabs`](#glide.o.native_tabs)\
 [`glide.o.newtab_url`](#glide.o.newtab_url)\
+[`glide.o.go_next_patterns`](#glide.o.go_next_patterns)\
+[`glide.o.go_previous_patterns`](#glide.o.go_previous_patterns)\
+[`glide.o.keymaps_use_physical_layout`](#glide.o.keymaps_use_physical_layout)\
+[`glide.o.keyboard_layout`](#glide.o.keyboard_layout)\
+[`glide.o.keyboard_layouts`](#glide.o.keyboard_layouts)\
+[`glide.o.gemini_styles`](#glide.o.gemini_styles)\
 [`glide.bo`](#glide.bo)\
 [`glide.options`](#glide.options)\
 [`glide.options.get()`](#glide.options.get)\
@@ -80,14 +86,17 @@ text-decoration: none;
 [`glide.prefs.set()`](#glide.prefs.set)\
 [`glide.prefs.get()`](#glide.prefs.get)\
 [`glide.prefs.clear()`](#glide.prefs.clear)\
+[`glide.prefs.scoped()`](#glide.prefs.scoped)\
 [`glide.g`](#glide.g)\
 [`glide.g.mapleader`](#glide.g.mapleader)\
 [`glide.tabs`](#glide.tabs)\
 [`glide.tabs.active()`](#glide.tabs.active)\
 [`glide.tabs.get_first()`](#glide.tabs.get_first)\
 [`glide.tabs.query()`](#glide.tabs.query)\
+[`glide.tabs.unload()`](#glide.tabs.unload)\
 [`glide.commandline`](#glide.commandline)\
 [`glide.commandline.show()`](#glide.commandline.show)\
+[`glide.commandline.close()`](#glide.commandline.close)\
 [`glide.commandline.is_active()`](#glide.commandline.is_active)\
 [`glide.excmds`](#glide.excmds)\
 [`glide.excmds.execute()`](#glide.excmds.execute)\
@@ -104,6 +113,13 @@ text-decoration: none;
 [`glide.hints.label_generators`](#glide.hints.label_generators)\
 [`glide.hints.label_generators.prefix_free`](#glide.hints.label_generators.prefix_free)\
 [`glide.hints.label_generators.numeric`](#glide.hints.label_generators.numeric)\
+[`glide.findbar`](#glide.findbar)\
+[`glide.findbar.open()`](#glide.findbar.open)\
+[`glide.findbar.next_match()`](#glide.findbar.next_match)\
+[`glide.findbar.previous_match()`](#glide.findbar.previous_match)\
+[`glide.findbar.close()`](#glide.findbar.close)\
+[`glide.findbar.is_open()`](#glide.findbar.is_open)\
+[`glide.findbar.is_focused()`](#glide.findbar.is_focused)\
 [`glide.buf`](#glide.buf)\
 [`glide.buf.prefs`](#glide.buf.prefs)\
 [`glide.buf.prefs.set()`](#glide.buf.prefs.set)\
@@ -121,13 +137,13 @@ text-decoration: none;
 [`glide.keys.next_passthrough()`](#glide.keys.next_passthrough)\
 [`glide.keys.next_str()`](#glide.keys.next_str)\
 [`glide.keys.parse()`](#glide.keys.parse)\
+[`glide.include()`](#glide.include)\
 [`glide.unstable`](#glide.unstable)\
 [`glide.unstable.split_views`](#glide.unstable.split_views)\
 [`glide.unstable.split_views.create()`](#glide.unstable.split_views.create)\
 [`glide.unstable.split_views.get()`](#glide.unstable.split_views.get)\
 [`glide.unstable.split_views.separate()`](#glide.unstable.split_views.separate)\
 [`glide.unstable.split_views.has_split_view()`](#glide.unstable.split_views.has_split_view)\
-[`glide.unstable.include()`](#glide.unstable.include)\
 [`glide.path`](#glide.path)\
 [`glide.path.cwd`](#glide.path.cwd)\
 [`glide.path.home_dir`](#glide.path.home_dir)\
@@ -145,12 +161,15 @@ text-decoration: none;
 [`glide.modes`](#glide.modes)\
 [`glide.modes.register()`](#glide.modes.register)\
 [`glide.modes.list()`](#glide.modes.list)\
+[`glide.modes.get()`](#glide.modes.get)\
 [`glide.SpawnOptions`](#glide.SpawnOptions)\
 [`glide.Process`](#glide.Process)\
+[`glide.ProcessReadStream`](#glide.ProcessReadStream)\
 [`glide.CompletedProcess`](#glide.CompletedProcess)\
 [`glide.ProcessStdinPipe`](#glide.ProcessStdinPipe)\
 [`glide.RGBString`](#glide.RGBString)\
 [`glide.TabWithID`](#glide.TabWithID)\
+[`glide.ScopedPrefs`](#glide.ScopedPrefs)\
 [`glide.AddonInstallOptions`](#glide.AddonInstallOptions)\
 [`glide.Addon`](#glide.Addon)\
 [`glide.AddonInstall`](#glide.AddonInstall)\
@@ -167,6 +186,7 @@ text-decoration: none;
 [`glide.HintLocation`](#glide.HintLocation)\
 [`glide.HintAction`](#glide.HintAction)\
 [`glide.HintActionProps`](#glide.HintActionProps)\
+[`glide.FindbarOpenOpts`](#glide.FindbarOpenOpts)\
 [`glide.SplitViewCreateOpts`](#glide.SplitViewCreateOpts)\
 [`glide.SplitView`](#glide.SplitView)\
 [`glide.KeyNotation`](#glide.KeyNotation)\
@@ -176,7 +196,9 @@ text-decoration: none;
 [`glide.CommandLineShowOpts`](#glide.CommandLineShowOpts)\
 [`glide.CommandLineCustomOption`](#glide.CommandLineCustomOption)\
 [`glide.FileInfo`](#glide.FileInfo)\
-[`DOM.create_element()`](#DOM.create_element)
+[`DOM.create_element()`](#DOM.create_element)\
+[`DOM.listeners`](#DOM.listeners)\
+[`DOM.listeners.has()`](#DOM.listeners.has)
 
 {% html %}
 
@@ -367,8 +389,6 @@ glide.styles.add(css`
 
 See [firefox-csshacks](https://mrotherguy.github.io/firefox-csshacks/?file=autohide_tabstoolbar_v2.css) for more information.
 
-**warning**: `autohide` does not work on MacOS at the moment.
-
 `ts:@default "show"`
 
 ### `glide.o.newtab_url: string` {% id="glide.o.newtab_url" %}
@@ -380,7 +400,102 @@ any other URL, e.g. `"https://example.com"`.
 
 `ts:@default "about:newtab"`
 
-## • `glide.bo: Partial<glide.Options>` {% id="glide.bo" %}
+### `glide.o.go_next_patterns` {% id="glide.o.go_next_patterns" %}
+
+The element text patterns to search for in the `:go_next` excmd.
+
+For example, with the default patterns, `html:<a href="...">next page</a>` would be matched.
+
+`ts:@default ["next", "more", "newer", ">", ">", "›", "→", "»", "≫", ">>"]`
+
+### `glide.o.go_previous_patterns` {% id="glide.o.go_previous_patterns" %}
+
+The element text patterns to search for in the `:go_previous` excmd.
+
+For example, with the default patterns, `html:<a href="...">next page</a>` would be matched.
+
+`ts:@default ["prev", "previous", "back", "older", "<", "‹", "←", "«", "≪", "<<"]`
+
+### `glide.o.keymaps_use_physical_layout` {% id="glide.o.keymaps_use_physical_layout" %}
+
+Determines whether keymappings should resolve from the key event `code` [0] or `key` [1].
+
+The `code` is the string for the _physical_ key that you pressed, whereas the `key` is the string that your OS resolved to.
+
+For example, with a german layout pressing the key with the `BracketLeft` code, `[` on a US layout, would result in `key` being set to `ü`.
+
+- `ts:"never"` always use `event.key`
+- `ts:"force"` always use `event.code`
+- `ts:"for_macos_option_modifier"` use `event.code` on macOS when the Option modifier is held, `event.key` otherwise.
+  this is useful, as macOS uses Option for diacritics support, e.g. Option + p => π, which can be surprising as you'd have to
+  map `<A-π>` instead of `<A-p>`.
+
+Codes are translated to keys using {% link href="#glide.o.keyboard_layout" class="go-to-def" %} `ts:glide.o.keyboard_layout`{% /link %}, the default is `ts:"qwerty"` but you can add arbitrary layouts with {% link href="#glide.o.keyboard_layouts" class="go-to-def" %} `ts:glide.o.keyboard_layouts`{% /link %}.
+
+Setting this to `ts:"force"` is recommended for everyone with multiple, or non-english keyboard layouts.
+
+[0]: https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code
+[1]: https://developer.mozilla.org/docs/Web/API/KeyboardEvent/key
+
+`ts:@default "for_macos_option_modifier"`
+
+### `glide.o.keyboard_layout` {% id="glide.o.keyboard_layout" %}
+
+The keyboard layout to use when {% link href="#glide.o.keymaps_use_physical_layout" class="go-to-def" %} `ts:glide.o.keymaps_use_physical_layout`{% /link %} is set to `ts:"force"`.
+
+The only keyboard layout supported by default is `ts:"qwerty"`. See {% link href="#glide.o.keyboard_layouts" class="go-to-def" %} `ts:glide.o.keyboard_layouts`{% /link %} for how to add your own.
+
+### `glide.o.keyboard_layouts: GlideKeyboardLayouts` {% id="glide.o.keyboard_layouts" %}
+
+The supported keyboard layouts. Each entry in this object should map a key [`code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code) to the string, and shifted string, used in glide keymappings.
+
+If your layout is missing, you can create one with the help of [https://gistpreview.github.io/?348d752bfaec70b703cc809d34e0462b](https://gistpreview.github.io/?348d752bfaec70b703cc809d34e0462b), and then add it to glide with:
+
+```typescript
+declare global {
+  interface GlideKeyboardLayouts {
+    dvorak: GlideKeyboardLayout;
+  }
+}
+glide.o.keyboard_layouts.dvorak = {
+  // `[` by default, `{` when shift is held
+  Minus: ["[", "{"],
+  // ...
+};
+glide.o.keyboard_layout = "dvorak";
+```
+
+note: please contribute your layout into Glide so that others can benefit from it!
+you'll have to add it to `get_layouts()` in https://github.com/glide-browser/glide/blob/main/src/glide/browser/base/content/browser-keyboard.mts
+and `GlideKeyboardLayouts` in https://github.com/glide-browser/glide/blob/main/src/glide/browser/base/content/glide.d.ts
+
+### `glide.o.gemini_styles: string` {% id="glide.o.gemini_styles" %}
+
+Override the CSS used for gemini pages.
+
+```typescript
+glide.o.gemini_styles = css`
+  background {
+    color: grey;
+  }
+`;
+```
+
+Or to extend the default styles instead of overriding:
+
+```typescript
+glide.o.gemini_styles = glide.o.gemini_styles + css`
+  p {
+    color: red;
+  }
+`;
+```
+
+**note**: Requires reloading the page to take effect.
+
+**note**: Buffer specific overrides via `glide.bo` are not supported yet.
+
+## • `glide.bo: Partial<Omit<glide.Options, "gemini_styles">>` {% id="glide.bo" %}
 
 Set buffer specific options.
 
@@ -437,6 +552,11 @@ const proc = await glide.process.spawn("kitty", [
   "glide.ts",
 ], { cwd: "~/.dotfiles/glide" });
 console.log("opened kitty with pid", proc.pid);
+
+// iterate through each output line as they come in
+for await (const line of proc.stdout.lines()) {
+  // ...
+}
 ```
 
 **note**: on macOS, the `PATH` environment variable is likely not set to what you'd expect, as applications do not inherit your shell environment.
@@ -553,6 +673,26 @@ glide.prefs.clear(name): void
 
 Reset the pref value back to its default.
 
+{% api-heading id="glide.prefs.scoped" %}
+glide.prefs.scoped(): glide.ScopedPrefs
+{% /api-heading %}
+
+Helper for temporarily setting prefs.
+
+You **must** assign this with the `using` keyword, e.g. `using prefs = glide.prefs.scoped()`.
+
+_temporary_ is determined by the lifetime of the return value, e.g.
+
+```typescript
+{
+  using prefs = glide.prefs.scoped();
+  prefs.set("foo", true);
+  // .... for the rest of this block `foo` is set to `true`
+}
+
+// ... now outside the block, `foo` is set to its previous value
+```
+
 ## • `glide.g: GlideGlobals` {% id="glide.g" %}
 
 Equivalent to `vim.g`.
@@ -601,7 +741,7 @@ glide.tabs.get_first(query): Promise<Browser.Tabs.Tab | undefined>
 
 Find the first tab matching the given query filter.
 
-This is the same API as [browser.tabs.get](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/get),
+This is the same API as [browser.tabs.query](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/query),
 but returns the first tab instead of an Array.
 
 {% api-heading id="glide.tabs.query" %}
@@ -611,6 +751,16 @@ glide.tabs.query(query): Promise<Browser.Tabs.Tab[]>
 Gets all tabs that have the specified properties, or all tabs if no properties are specified.
 
 This is the same API as [browser.tabs.get](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/query),
+
+{% api-heading id="glide.tabs.unload" %}
+glide.tabs.unload(...tabs): Promise<void>
+{% /api-heading %}
+
+Unload[0] the given tabs.
+
+Note that you _cannot_ unload the currently active tab, if you try to do so, an error will be thrown.
+
+[0]: https://support.mozilla.org/kb/unload-tabs-reduce-memory-usage-firefox
 
 ## • `glide.commandline` {% id="glide.commandline" %}
 
@@ -635,6 +785,14 @@ glide.commandline.show({
   })),
 });
 ```
+
+{% api-heading id="glide.commandline.close" %}
+glide.commandline.close(): Promise<boolean>
+{% /api-heading %}
+
+Close the commandline UI.
+
+Returns `ts:true` if the commandline was previously open, `ts:false` if it was already closed.
 
 {% api-heading id="glide.commandline.is_active" %}
 glide.commandline.is_active(): boolean
@@ -769,6 +927,52 @@ prefix-free combinations of the characters in
 Use with {% link href="#glide.o.hint_label_generator" class="go-to-def" %} `ts:glide.o.hint_label_generator`{% /link %} to generate
 sequential numeric labels, starting at `1` and counting up.
 Ignores {% link href="#glide.o.hint_chars" class="go-to-def" %} `ts:glide.o.hint_chars`{% /link %}.
+
+## • `glide.findbar` {% id="glide.findbar" %}
+
+APIs for interacting with the native [findbar](https://support.mozilla.org/kb/search-contents-current-page-text-or-links).
+
+{% api-heading id="glide.findbar.open" %}
+glide.findbar.open(opts?): Promise<void>
+{% /api-heading %}
+
+Open the findbar.
+
+This can also be used to update the findbar options if it is already open.
+
+{% api-heading id="glide.findbar.next_match" %}
+glide.findbar.next_match(): Promise<void>
+{% /api-heading %}
+
+Select the next match for the findbar query.
+
+If the findbar is not currently open, then it is opened with the last searched query.
+
+{% api-heading id="glide.findbar.previous_match" %}
+glide.findbar.previous_match(): Promise<void>
+{% /api-heading %}
+
+Select the previous match for the findbar query.
+
+If the findbar is not currently open, then it is opened with the last searched query.
+
+{% api-heading id="glide.findbar.close" %}
+glide.findbar.close(): Promise<void>
+{% /api-heading %}
+
+Close the findbar. Does nothing if the findbar is already closed.
+
+{% api-heading id="glide.findbar.is_open" %}
+glide.findbar.is_open(): boolean
+{% /api-heading %}
+
+If the findbar UI is currently visible.
+
+{% api-heading id="glide.findbar.is_focused" %}
+glide.findbar.is_focused(): boolean
+{% /api-heading %}
+
+If the findbar UI is currently visible _and_ focused.
 
 ## • `glide.buf` {% id="glide.buf" %}
 
@@ -943,6 +1147,15 @@ in in the input.
 
 `ts:@example "<M-a>" -> { key: "a", meta: true }`
 
+{% api-heading id="glide.include" %}
+glide.include(path): Promise<void>
+{% /api-heading %}
+
+Include another file as part of your config. The given file is evluated as if it
+was just another Glide config file.
+
+`ts:@example glide.include("shared.glide.ts")`
+
 ## • `glide.unstable` {% id="glide.unstable" %}
 
 ### `glide.unstable.split_views` {% id="glide.unstable.split_views" %}
@@ -980,18 +1193,6 @@ glide.unstable.split_views.has_split_view(tab): boolean
 {% /api-heading %}
 
 Whether or not the given tab is in a split view.
-
-{% api-heading id="glide.unstable.include" %}
-glide.unstable.include(path): Promise<void>
-{% /api-heading %}
-
-Include another file as part of your config. The given file is evluated as if it
-was just another Glide config file.
-
-**note**: this function cannot be called from inside a file that has been included
-itself, i.e. nested {% link href="#glide.unstable.include" class="go-to-def" %} `ts:glide.unstable.include`{% /link %} calls are not supported.
-
-`ts:@example glide.unstable.include("shared.glide.ts")`
 
 ## • `glide.path` {% id="glide.path" %}
 
@@ -1139,11 +1340,28 @@ declare global {
 glide.modes.register("leap", { caret: "block" });
 ```
 
+To define a mode that behaves like the builtin `ignore` mode, i.e.
+one where Glide does not automatically switch modes, set
+`switch_mode_on_focus` to `false`:
+
+```typescript
+glide.modes.register("leap", {
+  caret: "line",
+  switch_mode_on_focus: false,
+});
+```
+
 {% api-heading id="glide.modes.list" %}
 glide.modes.list(): GlideMode[]
 {% /api-heading %}
 
 List all registered modes.
+
+{% api-heading id="glide.modes.get" %}
+glide.modes.get(mode): glide.ModeConfig | undefined
+{% /api-heading %}
+
+Returns the registered config for the given `mode`, or `undefined` if the mode has not been registered.
 
 # `Types` {% id="types" style="margin-top: 3em !important" %}
 
@@ -1182,16 +1400,16 @@ pid: number;
  */
 exit_code: number | null;
 /**
- * A `ReadableStream` of `string`s from the stdout pipe.
+ * A `ReadableStream` of `string`s from the stdout pipe with helpers for processing the output.
  */
-stdout: ReadableStream<string>;
+stdout: glide.ProcessReadStream;
 /**
- * A `ReadableStream` of `string`s from the stderr pipe.
+ * A `ReadableStream` of `string`s from the stderr pipe with helpers for processing the output.
  *
  * This is `null` if the `stderr: 'stdout'` option was set as the pipe will be forwarded
  * to `stdout` instead.
  */
-stderr: ReadableStream<string> | null;
+stderr: glide.ProcessReadStream | null;
 /**
  * Write to the process's stdin pipe.
  */
@@ -1211,6 +1429,29 @@ wait(): Promise<glide.CompletedProcess>;
  *        A timeout, in milliseconds, after which the process will be forcibly killed.
  */
 kill(timeout?: number): Promise<glide.CompletedProcess>;
+```
+
+## • `glide.ProcessReadStream` {% id="glide.ProcessReadStream" %}
+
+```typescript {% highlight_prefix="type x = " %}
+ReadableStream<string> & {
+    /**
+     * When `await`ed returns all of the text in the stream.
+     *
+     * When iterated, yields each text chunk in the stream as it comes in.
+     */
+    text(): Promise<string> & {
+        [Symbol.asyncIterator](): AsyncIterator<string>;
+    };
+    /**
+     * When `await`ed returns an array of lines.
+     *
+     * When iterated, yields each line in the stream as it comes in.
+     */
+    lines(): Promise<string[]> & {
+        [Symbol.asyncIterator](): AsyncIterator<string>;
+    };
+}
 ```
 
 ## • `glide.CompletedProcess` {% id="glide.CompletedProcess" %}
@@ -1259,6 +1500,14 @@ Omit<Browser.Tabs.Tab, "id"> & {
 }
 ```
 
+## • `glide.ScopedPrefs` {% id="glide.ScopedPrefs" %}
+
+```typescript {% highlight_prefix="type x = " %}
+Omit<(typeof glide.prefs), "scoped"> & {
+  [Symbol.dispose](): void;,
+};
+```
+
 ## • `glide.AddonInstallOptions` {% id="glide.AddonInstallOptions" %}
 
 ```typescript {% highlight_prefix="type x = {" %}
@@ -1268,6 +1517,12 @@ Omit<Browser.Tabs.Tab, "id"> & {
  * @default false
  */
 force?: boolean;
+/**
+ * If the addon will be enabled in private browsing mode.
+ *
+ * @default false
+ */
+private_browsing_allowed?: boolean;
 ```
 
 ## • `glide.Addon` {% id="glide.Addon" %}
@@ -1279,6 +1534,7 @@ readonly description: string;
 readonly version: string;
 readonly active: boolean;
 readonly source_uri: URL | null;
+readonly private_browsing_allowed: boolean;
 readonly type: "extension" | "plugin" | "theme" | "locale" | "dictionary" | "sitepermission" | "mlmodel";
 uninstall(): Promise<void>;
 /**
@@ -1421,16 +1677,72 @@ content: {
 };
 ````
 
+## • `glide.FindbarOpenOpts` {% id="glide.FindbarOpenOpts" %}
+
+```typescript {% highlight_prefix="type x = {" %}
+/**
+ * Search for the given string.
+ *
+ * When not specified, the findbar opens with the most recently used search query. To open the findbar
+ * with an empty query, pass an empty string `""`.
+ */
+query?: string;
+/**
+ * The findbar can be opened in 3 different "modes":
+ *
+ * - "links"    : the findbar will only show results for links, pressing enter will click the link
+ * - "typeahead": the findbar will exit as soon as you press enter
+ * - "normal"   : the classic experience
+ *
+ * @default "normal"
+ */
+mode?: "normal" | "typeahead" | "links";
+/**
+ * Highlight all terms that match the search you've entered
+ *
+ * When not specified, this retains whatever value was last set—either through the API or by manually
+ * toggling the highlight button in the findbar.
+ */
+highlight_all?: boolean | undefined;
+/**
+ * Make searches case-sensitive.
+ *
+ * Normally if you search for "search phrase", instances of "Search Phrase" on the page will also be found.
+ *
+ * If this is set to `false`, only instances of the phrase exactly as you've typed it will be found.
+ *
+ * When not specified, this retains whatever value was last set—either through the API or by manually
+ * toggling the casing button in the findbar.
+ */
+match_casing?: boolean | undefined;
+/**
+ * When this option is `true` the search will distinguish between accented letters and their base letters.
+ *
+ * For example, the search for "résumé" will not find a match for "resume".
+ *
+ * When not specified, this retains whatever value was last set—either through the API or by manually
+ * toggling the diacritics button in the findbar.
+ */
+match_diacritics?: boolean | undefined;
+/**
+ * This highlights only entire words that match your search.
+ *
+ * When not specified, this retains whatever value was last set—either through the API or by manually
+ * toggling the whole words button in the findbar.
+ */
+whole_words?: boolean | undefined;
+```
+
 ## • `glide.SplitViewCreateOpts` {% id="glide.SplitViewCreateOpts" %}
 
 ```typescript {% highlight_prefix="type x = {" %}
-id?: string;
+id?: number;
 ```
 
 ## • `glide.SplitView` {% id="glide.SplitView" %}
 
 ```typescript {% highlight_prefix="type x = {" %}
-id: string;
+id: number;
 tabs: Browser.Tabs.Tab[];
 ```
 
@@ -1618,4 +1930,16 @@ DOM.create_element("div", {
     DOM.create_element("img", { alt: "hint" }),
   ],
 });
+```
+
+## • `DOM.listeners` {% id="DOM.listeners" %}
+
+{% api-heading id="DOM.listeners.has" %}
+DOM.listeners.has(target, type): boolean
+{% /api-heading %}
+
+Returns true if a event target has any listener for the given type.
+
+```typescript
+DOM.listeners.has(element, "click");
 ```

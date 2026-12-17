@@ -37,21 +37,65 @@ title="Demo video showing Glide features including keyboard navigation and confi
 
 {% html %}
 
-<div class="grid">
-  <div class="download-platform">
-    <span class="platform-label">macOS</span>
-    <div class="download-buttons">
-      <a href="https://github.com/glide-browser/glide/releases/download/0.1.57a/glide.macos-aarch64.dmg" class="download-link" target="_blank" rel="noopener">Apple Silicon</a>
-      <a href="https://github.com/glide-browser/glide/releases/download/0.1.57a/glide.macos-x86_64.dmg" class="download-link" target="_blank" rel="noopener">Intel</a>
-    </div>
+<div id="download-box">
+  <input type="radio" name="download-platform" id="platform-macos" class="platform-switch-input" checked />
+  <input type="radio" name="download-platform" id="platform-linux" class="platform-switch-input" />
+  <input type="radio" name="download-platform" id="platform-windows" class="platform-switch-input" />
+  <div class="platform-switch" role="radiogroup" aria-label="Available platforms">
+    <label for="platform-macos" class="platform-switch-label">macOS</label>
+    <label for="platform-linux" class="platform-switch-label">Linux</label>
+    <label for="platform-windows" class="platform-switch-label">Windows</label>
   </div>
-  <div class="download-platform">
-    <span class="platform-label">Linux</span>
+
+<download-details macos>
     <div class="download-buttons">
-      <a href="https://github.com/glide-browser/glide/releases/download/0.1.57a/glide.linux-x86_64.tar.xz" class="download-link" target="_blank" rel="noopener">x64.tar</a>
-      <a href="https://github.com/glide-browser/glide/releases/download/0.1.57a/glide.linux-aarch64.tar.xz" class="download-link" target="_blank" rel="noopener">aarch64.tar</a>
+      <a href="https://github.com/glide-browser/glide/releases/latest/download/glide.macos-aarch64.dmg" class="download-link" target="_blank" rel="noopener">Apple Silicon.dmg</a>
+      <a href="https://github.com/glide-browser/glide/releases/latest/download/glide.macos-x86_64.dmg" class="download-link" target="_blank" rel="noopener">Intel.dmg</a>
     </div>
+    <span class="package-name">Homebrew</span>
+{% /html %}
+
+```bash
+brew install --cask glide-browser
+```
+
+{% html %}
+</download-details>
+
+<download-details linux>
+    <div class="download-buttons">
+      <a href="https://github.com/glide-browser/glide/releases/latest/download/glide.linux-x86_64.tar.xz" class="download-link" target="_blank" rel="noopener">x64.tar</a>
+      <a href="https://github.com/glide-browser/glide/releases/latest/download/glide.linux-aarch64.tar.xz" class="download-link" target="_blank" rel="noopener">aarch64.tar</a>
+    </div>
+    <span class="package-name"><a href="https://aur.archlinux.org/packages/glide-browser-bin">AUR</a></span>
+{% /html %}
+
+```bash
+paru -S glide-browser-bin
+# or yay -S glide-browser-bin
+```
+
+{% html %}
+</download-details>
+
+<download-details windows>
+  <div class="download-buttons">
+    <a href="https://github.com/glide-browser/glide/releases/latest/download/glide.windows-x86_64.installer.exe" class="download-link" target="_blank" rel="noopener">x86 Installer.exe</a>
+    <a href="https://github.com/glide-browser/glide/releases/latest/download/glide.windows-aarch64.installer.exe" class="download-link" target="_blank" rel="noopener">ARM Installer.exe</a>
   </div>
+{% /html %}
+
+> [!WARNING]
+> Windows support is experimental. The binaries are not signed _yet_.
+>
+> Windows will warn you that you're installing an app from an "unknown publisher".
+>
+> You'll have to click through these warnings to install Glide.
+
+{% html %}
+
+</download-details>
+
 </div>
 {% /html %}
 
@@ -90,9 +134,9 @@ title="Demo video showing Glide features including keyboard navigation and confi
       <span class="keymap-key">G</span>
       <span class="keymap-desc">Scroll to bottom of page</span>
       <span class="keymap-key">&lt;C-d&gt;</span>
-      <span class="keymap-desc">Scroll page down</span>
+      <span class="keymap-desc">Scroll half a page down</span>
       <span class="keymap-key">&lt;C-u&gt;</span>
-      <span class="keymap-desc">Scroll page up</span>
+      <span class="keymap-desc">Scroll half a page up</span>
       <span class="keymap-key">&lt;C-h&gt;</span>
       <span class="keymap-desc">Go back in history</span>
       <span class="keymap-key">&lt;C-l&gt;</span>
@@ -123,6 +167,10 @@ title="Demo video showing Glide features including keyboard navigation and confi
       <span class="keymap-desc">Focus last input field</span>
       <span class="keymap-key">gI</span>
       <span class="keymap-desc">Focus the biggest editable element</span>
+      <span class="keymap-key">[[</span>
+      <span class="keymap-desc">Follow the link labeled previous or &lt;</span>
+      <span class="keymap-key">]]</span>
+      <span class="keymap-desc">Follow the link labeled next or &gt;</span>
       <span class="keymap-key">&lt;C-,&gt;</span>
       <span class="keymap-desc">Move focus back to the page</span>
     </div>
@@ -150,6 +198,8 @@ title="Demo video showing Glide features including keyboard navigation and confi
       <span class="keymap-desc">Next tab</span>
       <span class="keymap-key">&lt;C-k&gt;</span>
       <span class="keymap-desc">Previous tab</span>
+      <span class="keymap-key">&lt;A-p&gt;</span>
+      <span class="keymap-desc">Pin or unpin the current tab</span>
     </div>
   </div>
 

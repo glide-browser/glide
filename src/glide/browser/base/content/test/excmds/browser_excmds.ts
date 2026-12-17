@@ -7,16 +7,19 @@
 
 "use strict";
 
+requestLongerTimeout(2);
+
 declare var content: TestContent;
 
 add_setup(async function setup() {
   await reload_config(function _() {});
 });
 
+const KEY_TEST_FILE = "http://mochi.test:8888/browser/glide/browser/base/content/test/mode/key_test.html";
 const INPUT_TEST_FILE = "http://mochi.test:8888/browser/glide/browser/base/content/test/mode/input_test.html";
 
 function current_url() {
-  return gBrowser.selectedBrowser?.currentURI.spec;
+  return gBrowser.selectedBrowser?.currentURI?.spec;
 }
 
 add_task(async function test_tab_switching() {
@@ -62,8 +65,6 @@ add_task(async function test_gi_focuses_last_used_input() {
     await SpecialPowers.spawn(browser, [], async () => {
       content.document.getElementById("input-1")!.focus();
     });
-    await sleep_frames(100);
-
     await wait_for_mode("insert");
 
     await keys("hello");
@@ -89,18 +90,18 @@ add_task(async function test_gi_focuses_last_used_input() {
 });
 
 add_task(async function test_set_string_option() {
-  await keys(":set yank_highlight #ff0000<CR>");
+  await keys(":set yank_highlight #ff0000<CR>", { interval_frames: 4 });
   is(glide.o.yank_highlight, "#ff0000", "String option should be updated to new value");
 
-  await keys(":set yank_highlight rgb(255,0,0)<CR>");
+  await keys(":set yank_highlight rgb(255,0,0)<CR>", { interval_frames: 4 });
   is(glide.o.yank_highlight, "rgb(255,0,0)", "String option should accept complex string values");
 });
 
 add_task(async function test_set_number_option() {
-  await keys(":set mapping_timeout 500<CR>");
+  await keys(":set mapping_timeout 500<CR>", { interval_frames: 4 });
   is(glide.o.mapping_timeout, 500, "Number option should be updated to new value");
 
-  await keys(":set mapping_timeout 0<CR>");
+  await keys(":set mapping_timeout 0<CR>", { interval_frames: 4 });
   is(glide.o.mapping_timeout, 0, "Number option should accept zero");
 });
 
@@ -122,10 +123,12 @@ add_task(async function test_excmd_callback_receives_tab_id() {
 
   await BrowserTestUtils.withNewTab(INPUT_TEST_FILE, async _ => {
     await keys(":test_command<CR>");
-    await sleep_frames(10);
 
     const active_tab = await glide.tabs.active();
-    is(glide.g.value, active_tab.id, "Excmd callback should receive tab_id that matches the active tab ID");
+    await waiter(() => glide.g.value).is(
+      active_tab.id,
+      "Excmd callback should receive tab_id that matches the active tab ID",
+    );
   });
 });
 
@@ -138,27 +141,23 @@ add_task(async function test_excmd_callback_receives_unparsed_args() {
 
   await BrowserTestUtils.withNewTab(INPUT_TEST_FILE, async _ => {
     await glide.excmds.execute("test_command");
-    await sleep_frames(10);
-    isjson(glide.g.value, [], "Excmd callback should receive empty args as none were passed");
+    await waiter(() => glide.g.value).isjson([], "Excmd callback should receive empty args as none were passed");
 
     await glide.excmds.execute("test_command Hello");
-    await sleep_frames(10);
-    isjson(glide.g.value, ["Hello"], "Excmd callback should receive 1 arg");
+    await waiter(() => glide.g.value).isjson(["Hello"], "Excmd callback should receive 1 arg");
 
     await glide.excmds.execute("test_command Hello world");
-    await sleep_frames(10);
-    isjson(glide.g.value, ["Hello", "world"], "Excmd callback should receive 2 args");
+    await waiter(() => glide.g.value).isjson(["Hello", "world"], "Excmd callback should receive 2 args");
 
     await glide.excmds.execute("test_command \"Hello world\"");
-    await sleep_frames(10);
-    isjson(glide.g.value, ["Hello world"], "Excmd callback should get quoted args");
+    await waiter(() => glide.g.value).isjson(["Hello world"], "Excmd callback should get quoted args");
   });
 });
 
 add_task(async function test_tab_new() {
   const initial_tab_count = gBrowser.tabs.length;
 
-  await keys(":tab_new<CR>");
+  await keys(":tab_new<CR>", { interval_frames: 4 });
   await TestUtils.waitForCondition(
     () => gBrowser.tabs.length === initial_tab_count + 1,
     "Waiting for new tab to be created",
@@ -166,7 +165,7 @@ add_task(async function test_tab_new() {
 
   is(gBrowser.tabs.length, initial_tab_count + 1, "tab_new should create a new tab");
   is(gBrowser.selectedTab, gBrowser.tabs[gBrowser.tabs.length - 1], "New tab should be focused");
-  is(gBrowser.selectedBrowser.currentURI.spec, "about:newtab", "New tab should open with blank or newtab page");
+  is(gBrowser.selectedBrowser?.currentURI?.spec, "about:newtab", "New tab should open with blank or newtab page");
 
   BrowserTestUtils.removeTab(gBrowser.selectedTab);
 
@@ -180,7 +179,7 @@ add_task(async function test_tab_new() {
 
   is(gBrowser.tabs.length, initial_tab_count + 1, "tab_new with URL should create a new tab");
   is(gBrowser.selectedTab, gBrowser.tabs[gBrowser.tabs.length - 1], "New tab with URL should be focused");
-  is(gBrowser.selectedBrowser.currentURI.spec, INPUT_TEST_FILE, "New tab should load the specified URL");
+  is(gBrowser.selectedBrowser?.currentURI?.spec, INPUT_TEST_FILE, "New tab should load the specified URL");
 
   BrowserTestUtils.removeTab(gBrowser.selectedTab);
 });
@@ -249,10 +248,11 @@ add_task(async function test_copy_excmd_single_notification() {
     const profile_dir = PathUtils.profileDir;
 
     await keys(":copy<CR>");
-    await sleep_frames(10);
 
-    const clipboard_text = await navigator.clipboard.readText();
-    is(clipboard_text, profile_dir, "Clipboard should contain the profile directory path");
+    await waiter(() => navigator.clipboard.readText()).is(
+      profile_dir,
+      "Clipboard should contain the profile directory path",
+    );
 
     await TestUtils.waitForCondition(
       () => gNotificationBox.getNotificationWithValue("glide-profile-dir") === null,
@@ -307,4 +307,106 @@ add_task(async function test_tab_unpin() {
   is(tab1.pinned, false, "Tab 1 should be unpinned after :tab_unpin with tab ID");
 
   is(gBrowser.tabs.length, initial_tab_count + 2, "Tab count should remain the same");
+});
+
+add_task(async function test_tab_pin_toggle_excmd() {
+  await reload_config(function _() {});
+
+  using tab = await GlideTestUtils.new_tab(KEY_TEST_FILE + "?i=1");
+  const initial_tab_count = gBrowser.tabs.length;
+  is(gBrowser.selectedTab, tab);
+  is(gBrowser.selectedTab.pinned, false, "Current tab should not be pinned initially");
+
+  await keys(":tab_pin_toggle<CR>");
+
+  is(gBrowser.tabs.length, initial_tab_count, "Tab count should remain the same");
+  is(gBrowser.selectedTab.pinned, true, "Current tab should be pinned after :tab_pin_toggle");
+
+  await keys(":tab_pin_toggle<CR>");
+  is(gBrowser.selectedTab.pinned, false, "Current tab should be unpinned after :tab_pin_toggle");
+  is(gBrowser.tabs.length, initial_tab_count, "Tab count should remain the same");
+});
+
+add_task(async function test_tab_pin_toggle_keymap() {
+  await reload_config(function _() {});
+
+  using tab = await GlideTestUtils.new_tab(KEY_TEST_FILE + "?i=1");
+  const initial_tab_count = gBrowser.tabs.length;
+  is(gBrowser.selectedTab, tab);
+  is(gBrowser.selectedTab.pinned, false, "Current tab should not be pinned initially");
+
+  await keys("<esc>");
+  await wait_for_mode("normal");
+
+  await keys("<A-p>");
+  is(gBrowser.tabs.length, initial_tab_count, "Tab count should remain the same");
+
+  await waiter(() => gBrowser.selectedTab.pinned).is(true, "Tab should be pinned after <A-p>");
+
+  await keys("<A-p>");
+  await waiter(() => gBrowser.selectedTab.pinned).is(false, "Tab should be unpinned after <A-p>");
+  is(gBrowser.tabs.length, initial_tab_count, "Tab count should remain the same");
+});
+
+add_task(async function test_tab_reopen() {
+  await reload_config(function _() {});
+
+  const initial_tab_count = gBrowser.tabs.length;
+  const test_url = INPUT_TEST_FILE + "?reopen_test";
+
+  const tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, test_url);
+  is(gBrowser.tabs.length, initial_tab_count + 1, "New tab should be created");
+  is(current_url(), test_url, "New tab should have the test URL");
+
+  BrowserTestUtils.removeTab(tab);
+  is(gBrowser.tabs.length, initial_tab_count, "Tab should be closed");
+
+  await until(
+    () => SessionStore.getClosedTabDataForWindow(window)[0]?.state?.entries?.at(-1)?.url === test_url,
+    "waiting for the closed tab to be recorded by the session store",
+  );
+
+  await keys(":tab_reopen<CR>");
+  await waiter(() => gBrowser.tabs.length).is(initial_tab_count + 1, "Waiting for tab to be reopened");
+  await BrowserTestUtils.browserLoaded(gBrowser.selectedBrowser);
+
+  is(gBrowser.tabs.length, initial_tab_count + 1, "Tab should be reopened");
+  is(current_url(), test_url, "Reopened tab should have the original URL");
+
+  BrowserTestUtils.removeTab(gBrowser.selectedTab);
+});
+
+add_task(async function test_tab_duplicate() {
+  await reload_config(function _() {});
+
+  const initial_tab_count = gBrowser.tabs.length;
+  const test_url = INPUT_TEST_FILE + "?duplicate_test";
+
+  using _tab = await GlideTestUtils.new_tab(test_url);
+  is(gBrowser.tabs.length, initial_tab_count + 1);
+  is(current_url(), test_url);
+
+  await keys(":tab_duplicate<CR>");
+  await waiter(() => gBrowser.tabs.length).is(initial_tab_count + 2, "Waiting for tab to be duplicated");
+  is(current_url(), test_url, "Duplicated tab should have the original URL");
+
+  await sleep_frames(10);
+  BrowserTestUtils.removeTab(gBrowser.selectedTab);
+});
+
+add_task(async function test_map_lists_mappings() {
+  const tab_opened = BrowserTestUtils.waitForNewTab(gBrowser, "resource://glide-docs/dynamic/mappings.html", true);
+  await keys(":map<CR>");
+  const tab = await tab_opened;
+
+  const count = await SpecialPowers.spawn(tab.linkedBrowser, [], async () => {
+    await ContentTaskUtils.waitForCondition(
+      () => content.document.querySelectorAll(".mapping-item").length > 0,
+      "the mappings page should list the mappings",
+    );
+    return content.document.querySelectorAll(".mapping-item").length;
+  });
+  Assert.greater(count, 0, ":map should open a page listing the mappings");
+
+  BrowserTestUtils.removeTab(tab);
 });

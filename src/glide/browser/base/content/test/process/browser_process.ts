@@ -7,9 +7,8 @@
 
 "use strict";
 
-const { AddonTestUtils } = ChromeUtils.importESModule("resource://testing-common/AddonTestUtils.sys.mjs", {
-  global: "current",
-});
+// note: this must NOT be imported with `{ global: "current" }`, doing so hangs shutdown until the watchdog crashes the browser.
+const { AddonTestUtils } = ChromeUtils.importESModule("resource://testing-common/AddonTestUtils.sys.mjs");
 declare global {
   interface GlideGlobals {
     exit_code?: number;
@@ -111,7 +110,7 @@ add_task(async function test_non_zero_exit_code_success_codes_disables() {
 });
 
 add_task(async function test_stdin() {
-  const proc = await glide.process.spawn("/bin/cat");
+  const proc = await glide.process.spawn("cat");
 
   // Write
   await proc.stdin.write("Hello from stdin!\n");
@@ -130,7 +129,7 @@ add_task(async function test_stdin() {
 });
 
 add_task(async function test_stdin_arraybuffer() {
-  const proc = await glide.process.spawn("/bin/cat");
+  const proc = await glide.process.spawn("cat");
 
   // Write binary data
   const data = new TextEncoder().encode("Binary data test\n");
@@ -210,12 +209,15 @@ add_task(async function test_stderr_as_stdout() {
         "-c",
         "echo \"An error\" >&2; echo \"foo\"; sleep 0.1; echo \"Another error\" >&2;",
       ], { stderr: "stdout" });
-      glide.g.value = await Array.fromAsync(proc.stdout.values());
+      glide.g.value = (await Array.fromAsync(proc.stdout.values())).join("");
     });
   });
 
   await glide.keys.send("~");
-  await waiter(() => glide.g.value).isjson(["An error\nfoo\n", "Another error\n"]);
+  await waiter(() => glide.g.value).is(
+    "An error\nfoo\nAnother error\n",
+    "stderr should be interleaved into stdout in order",
+  );
 });
 
 add_task(async function test_cwd_option() {
@@ -306,6 +308,38 @@ add_task(async function test_cwd_no_tilde_expansion() {
   is(glide.g.value, path, "paths with ~ in the middle should not be expanded");
 });
 
+add_task(async function test_relative_path_entry_resolution() {
+  await reload_config(function() {});
+
+  const base = GlideTestUtils.make_temp_directory("glide", "test-relative-path-" + Date.now());
+  const bindir = base.clone();
+  bindir.append("relbin");
+  bindir.create(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
+
+  const script = bindir.clone();
+  script.append("glide_rel_cmd");
+  await IOUtils.writeUTF8(script.path, "#!/bin/sh\necho resolved-from-relative-path\n");
+  await IOUtils.setPermissions(script.path, 0o755);
+
+  const original_path = Services.env.get("PATH");
+  Services.env.set("PATH", "./relbin:" + original_path);
+
+  try {
+    glide.keymaps.set("normal", "~", async () => {
+      const proc = await glide.process.spawn("glide_rel_cmd", [], { cwd: base.path });
+      glide.g.value = await proc.stdout.text();
+    });
+
+    await glide.keys.send("~");
+    await waiter(() => glide.g.value).is(
+      "resolved-from-relative-path\n",
+      "a command in a relative `$PATH` entry should resolve against the cwd",
+    );
+  } finally {
+    Services.env.set("PATH", original_path);
+  }
+});
+
 add_task(async function test_env() {
   await reload_config(function() {
     glide.keymaps.set("normal", "~", async () => {
@@ -372,11 +406,126 @@ add_task(async function test_minimal_env() {
 add_task(async function test_execute() {
   await reload_config(function() {
     glide.keymaps.set("normal", "~", async () => {
-      const proc = await glide.process.execute("printenv");
-      glide.g.value = proc.exit_code;
+      const proc = await glide.process.execute("echo", ["hello from execute"]);
+      glide.g.value = { exit_code: proc.exit_code, stdout: await proc.stdout.text() };
     });
   });
 
   await glide.keys.send("~");
-  await waiter(() => glide.g.value).is(0, "execute() should wait for the process to exit before returning");
+  await waiter(() => glide.g.value).isjson(
+    { exit_code: 0, stdout: "hello from execute\n" },
+    "execute() should wait for the process to exit before returning",
+  );
+});
+
+add_task(async function test_stdout_text() {
+  await GlideTestUtils.reload_config(function() {
+    glide.keymaps.set("normal", "~", async () => {
+      const proc = await glide.process.spawn("echo", ["hello world"]);
+      glide.g.value = await proc.stdout.text();
+      glide.g.value2 = await proc.stdout.text().catch((e) => e);
+    });
+  });
+
+  await glide.keys.send("~");
+  await waiter(() => glide.g.value).is("hello world\n", "stdout.text() should return all stdout as a string");
+
+  const error = await until(() => glide.g.value2, "consuming multiple times should error");
+  is(String(error), "TypeError: stdout pipe has already been read");
+});
+
+add_task(async function test_stdout_text_iterator() {
+  await GlideTestUtils.reload_config(function() {
+    glide.keymaps.set("normal", "~", async () => {
+      const proc = await glide.process.spawn("sh", ["-c", "echo first; sleep 0.1; echo second"]);
+      const chunks: string[] = [];
+      for await (const chunk of proc.stdout.text()) {
+        chunks.push(chunk);
+      }
+      glide.g.value = chunks;
+
+      try {
+        for await (const _ of proc.stdout.text()) {}
+      } catch (error) {
+        glide.g.value2 = error;
+      }
+    });
+  });
+
+  await glide.keys.send("~");
+  await waiter(() => glide.g.value).isjson(["first\n", "second\n"], "stdout.text() iterator should yield chunks");
+
+  const error = await until(() => glide.g.value2, "consuming multiple times should error");
+  is(String(error), "TypeError: stdout pipe has already been read");
+});
+
+add_task(async function test_stdout_lines() {
+  await GlideTestUtils.reload_config(function() {
+    glide.keymaps.set("normal", "~", async () => {
+      const proc = await glide.process.spawn("sh", ["-c", "echo first; echo second; echo third"]);
+      glide.g.value = await proc.stdout.lines();
+      glide.g.value2 = await proc.stdout.lines().catch((e) => e);
+    });
+  });
+
+  await glide.keys.send("~");
+  await waiter(() => glide.g.value).isjson(
+    ["first", "second", "third"],
+    "stdout.lines() should return lines as an array",
+  );
+
+  const error = await until(() => glide.g.value2, "consuming multiple times should error");
+  is(String(error), "TypeError: stdout pipe has already been read");
+});
+
+add_task(async function test_stdout_lines_iterator() {
+  await GlideTestUtils.reload_config(function() {
+    glide.keymaps.set("normal", "~", async () => {
+      const proc = await glide.process.spawn("sh", ["-c", "echo first; sleep 0.1; echo second"]);
+      const lines: string[] = [];
+      for await (const line of proc.stdout.lines()) {
+        lines.push(line);
+      }
+      glide.g.value = lines;
+
+      try {
+        for await (const _ of proc.stdout.lines()) {}
+      } catch (error) {
+        glide.g.value2 = error;
+      }
+    });
+  });
+
+  await glide.keys.send("~");
+  await waiter(() => glide.g.value).isjson(
+    ["first", "second"],
+    "stdout.lines() iterator should yield individual lines",
+  );
+
+  const error = await until(() => glide.g.value2, "consuming multiple times should error");
+  is(String(error), "TypeError: stdout pipe has already been read");
+});
+
+add_task(async function test_stderr_text() {
+  await GlideTestUtils.reload_config(function() {
+    glide.keymaps.set("normal", "~", async () => {
+      console.log("-");
+      const proc = await glide.process.spawn("sh", [
+        "-c",
+        "echo \"hello world\" >&2; echo \"from stdout\"",
+      ]);
+      console.log("2");
+      glide.g.value = await proc.stderr!.text();
+      glide.g.value2 = await proc.stdout!.text();
+      console.log("4");
+    });
+  });
+
+  await glide.keys.send("~");
+
+  const stderr = await until(() => glide.g.value);
+  is(stderr, "hello world\n", "stderr.text() should return all stdout as a string");
+
+  const stdout = await until(() => glide.g.value2);
+  is(stdout, "from stdout\n", "stdout.text() should return all stdout as a string");
 });

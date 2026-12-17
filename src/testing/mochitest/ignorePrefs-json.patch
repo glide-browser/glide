@@ -1,8 +1,8 @@
 diff --git a/testing/mochitest/ignorePrefs.json b/testing/mochitest/ignorePrefs.json
-index 47ab1ddf8d14091366c78984c4790e79d994da10..cb8f37297136c14fedcb87e70281869b61963886 100644
+index 069052f4bccc81a0064649842f8f9ff7fde33df5..1efbffd7a74da2aa24d59df5b4ab34c7e3b6cfbc 100644
 --- a/testing/mochitest/ignorePrefs.json
 +++ b/testing/mochitest/ignorePrefs.json
-@@ -35,6 +35,7 @@
+@@ -36,6 +36,7 @@
    "dom.security.https_only_mode_ever_enabled",
    "extensions.databaseSchema",
    "extensions.pendingOperations",
@@ -10,12 +10,14 @@ index 47ab1ddf8d14091366c78984c4790e79d994da10..cb8f37297136c14fedcb87e70281869b
    "extensions.ui.dictionary.hidden",
    "extensions.ui.extension.hidden",
    "extensions.ui.lastCategory",
-@@ -42,6 +43,8 @@
+@@ -43,6 +44,10 @@
    "extensions.ui.mlmodel.hidden",
    "extensions.ui.sitepermission.hidden",
    "extensions.webextensions.ExtensionStorageIDB.migrated.*",
++  "extensions.webextensions.uuids",
++  "findbar.highlightAll",
 +  "glide.caret.style",
 +  "glide.notifications.scroll_instant_to_smooth",
-   "mail.*",
    "media.gmp-manager.buildID",
    "media.gmp-manager.lastCheck",
+   "media.gmp-manager.lastEmptyCheck",

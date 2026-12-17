@@ -1,14 +1,14 @@
-# Browser branding
-ac_add_options --with-app-name=glide
-ac_add_options --with-app-basename=glide
+# Browser branding (variables are injected by scripts/firefox/patch.mts)
+ac_add_options --with-app-name=${basename}
+ac_add_options --with-app-basename=${basename}
 ac_add_options --with-branding=browser/branding/glide
 
 export MOZ_USER_DIR="Glide Browser"
-export MOZ_APP_BASENAME=glide
+export MOZ_APP_BASENAME=${basename}
 export MOZ_BRANDING_DIRECTORY=browser/branding/glide
 export MOZ_OFFICIAL_BRANDING_DIRECTORY=browser/branding/glide
 # macos only
-export MOZ_MACBUNDLE_NAME="Glide.app"
+export MOZ_MACBUNDLE_NAME="${macbundle_name}.app"
 
 ac_add_options --with-distribution-id=app.glide-browser
 
@@ -43,7 +43,6 @@ mk_add_options MOZ_REQUIRE_SIGNING=
 ac_add_options --enable-raw
 ac_add_options --enable-webrtc
 ac_add_options --enable-jxl
-ac_add_options --enable-av1
 
 # release optimisations
 if test "$GLIDE_RELEASE"; then
@@ -56,7 +55,7 @@ if test "$GLIDE_RELEASE"; then
   ac_add_options --disable-tests
   ac_add_options --disable-rust-tests
   ac_add_options --enable-rust-simd
-  ac_add_options --enable-wasm-simd
+  ac_add_options --enable-jit-simd
 fi
 
 # release hardening

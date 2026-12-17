@@ -3,9 +3,6 @@ name: Linux Build
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag to upload tar to"
-        type: string
       upload:
         description: "Upload built artifacts"
         type: boolean
@@ -50,7 +47,7 @@ jobs:
           tool-cache: false
 
       - name: Checkout repository
-        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
 
@@ -60,10 +57,10 @@ jobs:
             url."https://github.com/mozilla-firefox/firefox.git".insteadOf \
             "git@github.com:mozilla-firefox/firefox.git"
 
-      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: "24"
           cache: "pnpm"
@@ -101,8 +98,7 @@ jobs:
 
       - name: Fix Rust version
         run: |
-          # Install a rust version compatible with LLVM 18
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.82
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.95
           source $HOME/.cargo/env
 
           if test "$GLIDE_COMPAT" = "aarch64"; then
@@ -122,14 +118,6 @@ jobs:
       - name: Rename artifacts
         run: |
           mv dist/glide-*.tar.xz "dist/glide.linux-$GLIDE_COMPAT.tar.xz"
-
-      - name: Upload tar to release
-        if: inputs.tag
-        run: |
-          gh release upload $TAG ./dist/glide.linux-$GLIDE_COMPAT.tar.xz --clobber
-        env:
-          GH_TOKEN: ${{ secrets.REPO_ACCESS_TOKEN }}
-          TAG: ${{ inputs.tag }}
 
       - name: Upload tar
         if: inputs.upload

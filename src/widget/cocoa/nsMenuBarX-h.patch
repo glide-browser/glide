@@ -1,0 +1,25 @@
+diff --git a/widget/cocoa/nsMenuBarX.h b/widget/cocoa/nsMenuBarX.h
+index cc3a7063b33865775d5a40c9bc3c7f9ab5f2a8d6..7264e1f6acd7428cedfe9fa521d3960265330531 100644
+--- a/widget/cocoa/nsMenuBarX.h
++++ b/widget/cocoa/nsMenuBarX.h
+@@ -43,6 +43,20 @@ class Element;
+ - (void)setReferralsPageMenuItem:(NSMenuItem*)menuItem;
+ @end
+ 
++// glide: our macOS CI builds with an SDK older than 27, see toolchain.configure
++#ifndef MAC_OS_VERSION_27_0
++typedef NS_ENUM(NSInteger, NSMenuItemImageVisibility) {
++  NSMenuItemImageVisibilityAutomatic = 0,
++  NSMenuItemImageVisibilityVisible = 1,
++  NSMenuItemImageVisibilityHidden = 2
++} API_AVAILABLE(macos(27.0));
++
++@interface NSMenuItem (NSMenuItem27_0)
++@property NSMenuItemImageVisibility preferredImageVisibility API_AVAILABLE(
++    macos(27.0));
++@end
++#endif
++
+ // Objective-C class used for menu items to allow Gecko to override their
+ // standard behavior in order to highlight an item without running its action.
+ @interface GeckoNSMenuItem : NSMenuItem {

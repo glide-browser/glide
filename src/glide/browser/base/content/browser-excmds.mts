@@ -17,7 +17,7 @@ import type { ParseResult } from "./utils/args.mjs";
 import type { KeyMappingTrieNode } from "./utils/keys.mts";
 
 const MozUtils = ChromeUtils.importESModule("chrome://glide/content/utils/moz.mjs");
-const Keys = ChromeUtils.importESModule("chrome://glide/content/utils/keys.mjs");
+const Keys = ChromeUtils.importESModule("chrome://glide/content/utils/keys.mjs", { global: "current" });
 const { assert_never } = ChromeUtils.importESModule("chrome://glide/content/utils/guards.mjs");
 const { GLIDE_EXCOMMANDS_MAP } = ChromeUtils.importESModule("chrome://glide/content/browser-excmds-registry.mjs");
 const Args = ChromeUtils.importESModule("chrome://glide/content/utils/args.mjs");
@@ -347,6 +347,26 @@ class GlideExcmdsClass {
         break;
       }
 
+      case "tab_pin_toggle": {
+        const tab = gBrowser.selectedTab;
+        if (tab.pinned) {
+          gBrowser.unpinTab(tab);
+        } else {
+          gBrowser.pinTab(tab);
+        }
+        break;
+      }
+
+      case "tab_reopen": {
+        SessionWindowUI.undoCloseTab(window);
+        break;
+      }
+
+      case "tab_duplicate": {
+        gBrowser.duplicateTab(gBrowser.selectedTab, undefined, { inBackground: false });
+        break;
+      }
+
       case "commandline_show": {
         // extract the given args ourselves as `this.#parse_command_args` doesn't support
         // not trimming the args input and empty spaces have significant meaning here.
@@ -384,7 +404,7 @@ class GlideExcmdsClass {
 
       case "commandline_accept": {
         const commandline = GlideBrowser.expect_commandline();
-        await commandline.accept_focused();
+        commandline.accept_focused();
         break;
       }
 
@@ -404,6 +424,24 @@ class GlideExcmdsClass {
 
       case "go_to_root": {
         await GlideBrowser.browser_proxy_api.tabs.update({ url: GlideBrowser.api.ctx.url.origin });
+        break;
+      }
+
+      case "go_next": {
+        const Navigation = ChromeUtils.importESModule("chrome://glide/content/browser-navigation.mjs");
+        await GlideBrowser.api.content.execute(Navigation.content.activate_link, {
+          tab_id: props.args.tab_id,
+          args: [{ patterns: GlideBrowser.api.options.get("go_next_patterns"), rel: "next" }],
+        });
+        break;
+      }
+
+      case "go_previous": {
+        const Navigation = ChromeUtils.importESModule("chrome://glide/content/browser-navigation.mjs");
+        await GlideBrowser.api.content.execute(Navigation.content.activate_link, {
+          tab_id: props.args.tab_id,
+          args: [{ patterns: GlideBrowser.api.options.get("go_previous_patterns"), rel: "prev" }],
+        });
         break;
       }
 
@@ -446,7 +484,7 @@ class GlideExcmdsClass {
         if (GlideBrowser.api.ctx.os === "macosx") {
           await GlideBrowser.api.keys.send("<D-Up>", { skip_mappings: true });
         } else {
-          await GlideBrowser.api.keys.send("<C-Home>", { skip_mappings: true });
+          await GlideBrowser.api.keys.send("<Home>", { skip_mappings: true });
         }
         break;
       }
@@ -468,7 +506,7 @@ class GlideExcmdsClass {
         if (GlideBrowser.api.ctx.os === "macosx") {
           await GlideBrowser.api.keys.send("<D-Down>", { skip_mappings: true });
         } else {
-          await GlideBrowser.api.keys.send("<C-End>", { skip_mappings: true });
+          await GlideBrowser.api.keys.send("<End>", { skip_mappings: true });
         }
         break;
       }
@@ -494,7 +532,7 @@ class GlideExcmdsClass {
         if (
           GlideBrowser.api.options.get("scroll_implementation") === "legacy"
           // if an input element is focused, <pagedown> would scroll the element instead of actually scrolling
-          // the page up so we have to use our own API for scrolling to actually go down the page.
+          // the page down so we have to use our own API for scrolling to actually go down the page.
           || await GlideBrowser.api.ctx.is_editing()
         ) {
           GlideBrowser.get_focused_actor().send_async_message("Glide::Scroll", { to: "page_down" });
@@ -504,6 +542,62 @@ class GlideExcmdsClass {
         GlideBrowser.notify_scroll_breaking_change?.();
 
         await GlideBrowser.api.keys.send("<pagedown>", { skip_mappings: true });
+        break;
+      }
+
+      case "scroll_half_page_up": {
+        const glide = GlideBrowser.api;
+        if (
+          glide.options.get("scroll_implementation") === "legacy"
+          // if an input element is focused, <pageup> would scroll the element instead of actually scrolling
+          // the page up so we have to use our own API for scrolling to actually go up the page.
+          || await glide.ctx.is_editing()
+        ) {
+          GlideBrowser.get_focused_actor().send_async_message("Glide::Scroll", { to: "half_page_up" });
+          return;
+        }
+
+        {
+          // this works by forcing Firefox's scroll calculation logic to collapse down to
+          // `effectiveScrollPortSize.height * 0.5` instead of something close to just the height.
+          //
+          // see `ScrollContainerFrame::GetPageScrollAmount()` in `layout/generic/ScrollContainerFrame.cpp`
+          //
+          // note: `maxOverlapLines` is multiplied by the line height in app units (60 per CSS pixel) using
+          //       32-bit integer arithmetic, so it must be kept small enough to not overflow.
+          using prefs = glide.prefs.scoped();
+          prefs.set("toolkit.scrollbox.pagescroll.maxOverlapLines", 10000);
+          prefs.set("toolkit.scrollbox.pagescroll.maxOverlapPercent", 50);
+          await glide.keys.send("<pageup>", { skip_mappings: true });
+        }
+        break;
+      }
+
+      case "scroll_half_page_down": {
+        const glide = GlideBrowser.api;
+        if (
+          glide.options.get("scroll_implementation") === "legacy"
+          // if an input element is focused, <pagedown> would scroll the element instead of actually scrolling
+          // the page down so we have to use our own API for scrolling to actually go down the page.
+          || await glide.ctx.is_editing()
+        ) {
+          GlideBrowser.get_focused_actor().send_async_message("Glide::Scroll", { to: "half_page_down" });
+          return;
+        }
+
+        {
+          // this works by forcing Firefox's scroll calculation logic to collapse down to
+          // `effectiveScrollPortSize.height * 0.5` instead of something close to just the height.
+          //
+          // see `ScrollContainerFrame::GetPageScrollAmount()` in `layout/generic/ScrollContainerFrame.cpp`
+          //
+          // note: `maxOverlapLines` is multiplied by the line height in app units (60 per CSS pixel) using
+          //       32-bit integer arithmetic, so it must be kept small enough to not overflow.
+          using prefs = glide.prefs.scoped();
+          prefs.set("toolkit.scrollbox.pagescroll.maxOverlapLines", 10000);
+          prefs.set("toolkit.scrollbox.pagescroll.maxOverlapPercent", 50);
+          await glide.keys.send("<pagedown>", { skip_mappings: true });
+        }
         break;
       }
 
@@ -547,7 +641,7 @@ class GlideExcmdsClass {
       }
 
       case "url_yank": {
-        const url = gBrowser.selectedBrowser?.currentURI.spec;
+        const url = gBrowser.selectedBrowser?.currentURI?.spec;
         if (!url) {
           throw new Error("Could not find a URL to copy");
         }

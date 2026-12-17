@@ -1,9 +1,25 @@
 diff --git a/browser/components/DesktopActorRegistry.sys.mjs b/browser/components/DesktopActorRegistry.sys.mjs
-index d974112aa90bb5e5e72151de354a2e1ab382e32f..c52546d1a7a743db3def86608e18118758e467a3 100644
+index 4ceb32d5517d39074842e78c4f48b06c48e0881d..82d57da6a62f9b53e3b2274d191c3414b979f045 100644
 --- a/browser/components/DesktopActorRegistry.sys.mjs
 +++ b/browser/components/DesktopActorRegistry.sys.mjs
-@@ -92,6 +92,53 @@ let JSWINDOWACTORS = {
-     enablePreference: "browser.contextual-password-manager.enabled",
+@@ -43,6 +43,15 @@ let JSPROCESSACTORS = {
+     remoteTypes: ["parent", "privilegedabout"],
+   },
+ 
++  GeminiProtocol: {
++    parent: {
++      esModuleURI: "resource:///actors/GeminiProtocolParent.sys.mjs",
++    },
++    includeParent: true,
++    // gemini pages are loaded in regular web content processes
++    safeForUntrustedWebProcess: true,
++  },
++
+   RefreshBlockerObserver: {
+     child: {
+       esModuleURI: "resource:///actors/RefreshBlockerChild.sys.mjs",
+@@ -96,6 +105,58 @@ let JSWINDOWACTORS = {
+     remoteTypes: ["parent"],
    },
  
 +  GlideDocs: {
@@ -19,6 +35,8 @@ index d974112aa90bb5e5e72151de354a2e1ab382e32f..c52546d1a7a743db3def86608e181187
 +    matches: ["resource://glide-docs/dynamic/mappings.html"],
 +    allFrames: false,
 +    includeChrome: false,
++    // resource:// pages are loaded in web content processes
++    safeForUntrustedWebProcess: true,
 +  },
 +  GlideTutor: {
 +    parent: {
@@ -34,6 +52,8 @@ index d974112aa90bb5e5e72151de354a2e1ab382e32f..c52546d1a7a743db3def86608e181187
 +    matches: ["resource://glide-tutor/*"],
 +    allFrames: false,
 +    includeChrome: false,
++    // resource:// pages are loaded in web content processes
++    safeForUntrustedWebProcess: true,
 +  },
 +
 +  GlideHandler: {
@@ -51,8 +71,9 @@ index d974112aa90bb5e5e72151de354a2e1ab382e32f..c52546d1a7a743db3def86608e181187
 +    },
 +    allFrames: true,
 +    includeChrome: true,
++    safeForUntrustedWebProcess: true,
 +  },
 +
    AboutLogins: {
      parent: {
-       esModuleURI: "resource:///actors/AboutLoginsParent.sys.mjs",
+       esModuleURI:

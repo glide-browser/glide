@@ -105,10 +105,16 @@ class GlideTestUtilsClass {
   }
 
   async wait_for_mode(mode: GlideMode, name?: string) {
-    await g.TestUtils.waitForCondition(
-      () => GlideBrowser.state.mode === mode,
-      name ?? `Waiting for mode to be "${mode}" mode`,
-    );
+    try {
+      await g.TestUtils.waitForCondition(
+        () => GlideBrowser.state.mode === mode,
+        name ?? `Waiting for mode to be "${mode}" mode`,
+        /* interval */ 10,
+        /* max tries */ 500,
+      );
+    } catch (err) {
+      throw new Error(`${err} (current mode: "${GlideBrowser.state.mode}")`, { cause: err });
+    }
   }
 
   async until<R>(cb: () => R | undefined | null, name?: string): Promise<R> {
@@ -135,23 +141,53 @@ class GlideTestUtilsClass {
     };
     frame_counter.start();
 
+    // like `TestUtils.waitForCondition()` but includes the last value returned by the getter
+    // in the timeout error, so that failures are actually debuggable from the logs.
+    async function wait_for(condition: () => Promise<boolean>, name: string, expected: () => string) {
+      try {
+        await g.TestUtils.waitForCondition(condition, name, interval, tries);
+      } catch (err) {
+        // stop counting frames, otherwise the `requestAnimationFrame` loop runs forever and the
+        // harness additionally fails the file with "vsync remained enabled at the end of the test"
+        frame_counter.stop();
+        let actual: string;
+        try {
+          actual = safe_stringify(await getter());
+        } catch {
+          actual = "<threw>";
+        }
+        throw new Error(`${err} (got ${actual}, expected ${expected()})`, { cause: err });
+      }
+    }
+
+    // values can be XPCOM objects (getters that throw) or cyclic, neither of which `JSON.stringify` likes
+    function safe_stringify(value: unknown): string {
+      try {
+        return JSON.stringify(value) ?? String(value);
+      } catch {
+        try {
+          return String(value);
+        } catch {
+          return "<unserialisable>";
+        }
+      }
+    }
+
     return {
       async is(value: unknown, name?: string) {
-        await g.TestUtils.waitForCondition(
+        await wait_for(
           async () => (await getter()) === value,
           name ?? (String(getter) + ` === ${value}`),
-          interval,
-          tries,
+          () => safe_stringify(value),
         );
         g.is(await getter(), value, name);
         return frame_counter.stop();
       },
       async isnot(value, name) {
-        await g.TestUtils.waitForCondition(
+        await wait_for(
           async () => (await getter()) !== value,
           name ?? (String(getter) + ` !== ${value}`),
-          interval,
-          tries,
+          () => `anything but ${safe_stringify(value)}`,
         );
         g.isnot(await getter(), value, name);
         return frame_counter.stop();
@@ -160,7 +196,7 @@ class GlideTestUtilsClass {
       async isjson(value, name) {
         const serialised = JSON.stringify(value, typeof value === "object" && value ? Object.keys(value).sort() : null);
 
-        await g.TestUtils.waitForCondition(
+        await wait_for(
           async () => {
             const resolved = await getter();
             return JSON.stringify(
@@ -169,24 +205,26 @@ class GlideTestUtilsClass {
             ) === serialised;
           },
           name ?? (String(getter) + ` === ${value}`),
-          interval,
-          tries,
+          () => serialised,
         );
         g.isjson(await getter(), value, name);
         return frame_counter.stop();
       },
 
       async ok(message?: string) {
-        await g.TestUtils.waitForCondition(getter, message ?? (String(getter) + ` === <truthy>`), interval, tries);
+        await wait_for(
+          async () => Boolean(await getter()),
+          message ?? (String(getter) + ` === <truthy>`),
+          () => "<truthy>",
+        );
         g.ok(await getter(), message);
         return frame_counter.stop();
       },
       async notok(message?: string) {
-        await g.TestUtils.waitForCondition(
+        await wait_for(
           async () => !(await getter()),
           message ?? (String(getter) + ` === <not truthy>`),
-          interval,
-          tries,
+          () => "<not truthy>",
         );
         g.notok(await getter(), message);
         return frame_counter.stop();
@@ -211,26 +249,31 @@ class GlideTestUtilsClass {
     const [x, y] = await get_scroll();
     const state = { x, y };
 
+    // how many consecutive samples (each `SAMPLE_FRAMES` apart) the scroll position
+    // must be unchanged for before we consider scrolling to have stopped.
+    const STABLE_SAMPLES = 3;
+    const SAMPLE_FRAMES = 5;
+
     async function wait_for_scroll_stop() {
-      await g.sleep_frames(5); // ensure scrolling starts
+      await g.sleep_frames(SAMPLE_FRAMES); // ensure scrolling starts
 
       await GlideTestUtils.until(async () => {
-        const [new_x, new_y] = await get_scroll!();
-        if (new_x === state.x && new_y === state.y) {
-          return true;
+        let [x, y] = await get_scroll!();
+
+        for (let i = 0; i < STABLE_SAMPLES; i++) {
+          await g.sleep_frames(SAMPLE_FRAMES);
+
+          const [new_x, new_y] = await get_scroll!();
+          if (new_x !== x || new_y !== y) {
+            // we're still scrolling
+            state.x = new_x;
+            state.y = new_y;
+            return false;
+          }
         }
 
-        await g.sleep_frames(5);
-
-        var [x, y] = await get_scroll!();
         state.x = x;
         state.y = y;
-
-        if (x !== new_x || y !== new_y) {
-          // we're still scrolling
-          return false;
-        }
-
         return true;
       });
     }
@@ -245,12 +288,40 @@ class GlideTestUtilsClass {
     let name: string;
     let assertion_index: number;
 
+    async function settle<T>(
+      read: () => T,
+      matches: (value: Awaited<T>) => boolean,
+      state?: "todo",
+    ): Promise<Awaited<T>> {
+      // `todo` cases are expected to never match, so polling would always burn the full
+      // timeout; give the motion a few frames to apply and read once instead
+      if (state === "todo") {
+        await g.sleep_frames(3);
+        return await read();
+      }
+      let value = await read();
+      try {
+        await g.TestUtils.waitForCondition(
+          async () => matches(value = await read()),
+          "waiting for the input state to settle",
+          /* interval */ 10,
+          /* max tries */ 500,
+        );
+      } catch {
+        // let the caller assert on the final state
+      }
+      return value;
+    }
+
     return {
       async set_text(text: string, test_name: string) {
         name = test_name;
         assertion_index = 0;
         await SpecialPowers.spawn(browser, [text, opts.text_start], async (text, text_start) => {
           const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
+          // blur first so that `focus()` always fires a `focusin`, even if the textarea was
+          // already focused, which makes the mode switch below deterministic
+          textarea.blur();
           textarea.focus();
           textarea.value = text;
 
@@ -258,12 +329,9 @@ class GlideTestUtilsClass {
           textarea.setSelectionRange(pos, pos);
         });
 
-        await g.sleep_frames(3);
-
-        if (GlideBrowser.state.mode !== "normal") {
-          g.EventUtils.synthesizeKey("KEY_Escape");
-          await g.TestUtils.waitForCondition(() => GlideBrowser.state.mode === "normal", "Waiting for `normal` mode");
-        }
+        await GlideTestUtils.wait_for_mode("insert", "Waiting for `insert` mode after focusing the textarea");
+        g.EventUtils.synthesizeKey("KEY_Escape");
+        await GlideTestUtils.wait_for_mode("normal", "Waiting for `normal` mode");
       },
 
       async is_text(expected_text: string) {
@@ -293,13 +361,14 @@ class GlideTestUtilsClass {
         state?: "todo",
       ) {
         await g.keys(motion);
-        await g.sleep_frames(3);
 
-        const [position, char] = await SpecialPowers.spawn(browser, [], async () => {
-          const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
-          const pos = textarea.selectionStart! - 1;
-          return [pos, textarea.value.charAt(pos)];
-        });
+        const read = () =>
+          SpecialPowers.spawn(browser, [], async () => {
+            const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
+            const pos = textarea.selectionStart! - 1;
+            return [pos, textarea.value.charAt(pos)] as [number, string];
+          });
+        const [position, char] = await settle(read, ([pos, ch]) => pos === expected_pos && ch === expected_char, state);
 
         (state === "todo" ? g.todo_is : g.is)(position, expected_pos, `${name}/${assertion_index}`);
         (state === "todo" ? g.todo_is : g.is)(char, expected_char, `${name}/${assertion_index}`);
@@ -326,12 +395,13 @@ class GlideTestUtilsClass {
         }
 
         await g.keys(motion);
-        await g.sleep_frames(3);
 
-        const [text, position] = await SpecialPowers.spawn(browser, [], async () => {
-          const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
-          return [textarea.value, textarea.selectionStart! - 1];
-        });
+        const read = () =>
+          SpecialPowers.spawn(browser, [], async () => {
+            const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
+            return [textarea.value, textarea.selectionStart! - 1] as [string, number];
+          });
+        const [text, position] = await settle(read, ([t, pos]) => t === expected_text && pos === expected_pos);
         g.is(text, expected_text, `${name}/${assertion_index}`);
         g.is(position, expected_pos, `${name}/${assertion_index}`);
         g.is(text.charAt(position), expected_char, `${name}/${assertion_index}`);
@@ -344,12 +414,13 @@ class GlideTestUtilsClass {
         state?: "todo",
       ) {
         await g.keys(motion);
-        await g.sleep_frames(3);
 
-        const selected_text = await SpecialPowers.spawn(browser, [], async () => {
-          const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
-          return textarea.value.slice(textarea.selectionStart!, textarea.selectionEnd!);
-        });
+        const read = () =>
+          SpecialPowers.spawn(browser, [], async () => {
+            const textarea = content.document.getElementById("textarea-1")! as HTMLTextAreaElement;
+            return textarea.value.slice(textarea.selectionStart!, textarea.selectionEnd!);
+          });
+        const selected_text = await settle(read, selected => selected === expected_selection, state);
         (state === "todo" ? g.todo_is : g.is)(selected_text, expected_selection, `${name}/${assertion_index}`);
         assertion_index++;
       },

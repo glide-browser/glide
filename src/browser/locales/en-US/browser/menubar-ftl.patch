@@ -1,11 +1,11 @@
 diff --git a/browser/locales/en-US/browser/menubar.ftl b/browser/locales/en-US/browser/menubar.ftl
-index 2898fffe57da16096ae8fa3026568f8ecfd8180f..0bbeaace0e4b42524ce5286c279b6384ab1ab459 100644
+index d29e2b1fbc59a2fda7f982a09600c260d148c248..d5188d73cbb39e4295d196ce91dda58e8b0dd5e4 100644
 --- a/browser/locales/en-US/browser/menubar.ftl
 +++ b/browser/locales/en-US/browser/menubar.ftl
-@@ -353,3 +353,7 @@ menu-help-not-deceptive =
-     .accesskey = D
- menu-report-broken-site =
-   .label = Report Broken Site
+@@ -378,3 +378,7 @@ menu-report-broken-site =
+ # use the browser. "Share" here means recommending or referring the browser
+ menu-referrals2 =
+     .label = Share { -brand-product-name }
 +
 +# Glide
 +menu-glide-mode =

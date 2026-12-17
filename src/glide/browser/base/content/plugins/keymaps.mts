@@ -20,8 +20,8 @@ export function init(sandbox: Sandbox) {
 
   glide.keymaps.set("normal", "gg", "scroll_top");
   glide.keymaps.set("normal", "G", "scroll_bottom");
-  glide.keymaps.set(["insert", "normal"], "<C-d>", "scroll_page_down");
-  glide.keymaps.set(["normal", "insert"], "<C-u>", "scroll_page_up");
+  glide.keymaps.set(["insert", "normal"], "<C-d>", "scroll_half_page_down");
+  glide.keymaps.set(["normal", "insert"], "<C-u>", "scroll_half_page_up");
 
   // ignore mode
   glide.keymaps.set(["normal", "insert", "visual"], "<S-Esc>", "mode_change ignore");
@@ -77,6 +77,8 @@ export function init(sandbox: Sandbox) {
 
   // page navigation
   glide.keymaps.set("normal", "gi", "focusinput last");
+  glide.keymaps.set("normal", "[[", "go_previous");
+  glide.keymaps.set("normal", "]]", "go_next");
   glide.keymaps.set(["normal", "insert"], "<C-,>", "blur");
   glide.keymaps.set("normal", "gu", "go_up");
   glide.keymaps.set("normal", "gU", "go_to_root");
@@ -94,6 +96,8 @@ export function init(sandbox: Sandbox) {
   glide.keymaps.set("normal", "<leader>d", "tab_close");
   glide.keymaps.set(["normal", "insert"], "<C-j>", "tab_next");
   glide.keymaps.set(["normal", "insert"], "<C-k>", "tab_prev");
+  glide.keymaps.set("normal", "<A-p>", "tab_pin_toggle");
+  glide.keymaps.set("normal", "yt", "tab_duplicate");
 
   glide.keymaps.set("normal", ".", "repeat");
   glide.keymaps.set("normal", ":", "commandline_show");
@@ -130,6 +134,7 @@ export function init(sandbox: Sandbox) {
 
   // TODO(glide-motions): more general support for numbers like this
   glide.keymaps.set("normal", "0", "motion 0");
+  glide.keymaps.set("normal", "^", "motion ^");
   glide.keymaps.set("normal", "$", "motion $");
   glide.keymaps.set("normal", "h", "caret_move left");
   glide.keymaps.set("normal", "l", "caret_move right");

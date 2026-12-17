@@ -77,6 +77,7 @@ add_task(async function test_hints_follow_link() {
 add_task(async function test_F_opens_new_tab() {
   await BrowserTestUtils.withNewTab(FILE, async _ => {
     const initial_tab_count = gBrowser.tabs.length;
+    const initial_tabs = new Set(gBrowser.tabs);
 
     await keys("F");
     await wait_for_hints();
@@ -86,15 +87,15 @@ add_task(async function test_F_opens_new_tab() {
     ok(first_hint.textContent);
 
     await keys(first_hint.textContent);
-    await sleep_frames(3);
 
-    const final_tab_count = gBrowser.tabs.length;
-    is(final_tab_count, initial_tab_count + 1, "F key should open a new tab when following hint");
+    await waiter(() => gBrowser.tabs.length).is(
+      initial_tab_count + 1,
+      "F key should open a new tab when following hint",
+    );
+    await wait_for_mode("normal", "Mode should return to 'normal' after following hint");
 
-    is(GlideBrowser.state.mode, "normal", "Mode should return to 'normal' after following hint");
-
-    if (final_tab_count > initial_tab_count) {
-      const new_tab = gBrowser.tabs[gBrowser.tabs.length - 1];
+    const new_tab = gBrowser.tabs.find(tab => !initial_tabs.has(tab));
+    if (new_tab) {
       gBrowser.removeTab(new_tab);
     }
   });
@@ -125,7 +126,7 @@ add_task(async function test_auto_activate_single_hint() {
     await sleep_frames(5);
     await wait_for_mode("normal");
 
-    await waiter(() => gBrowser.selectedBrowser?.currentURI.spec).is(FILE);
+    await waiter(() => gBrowser.selectedBrowser?.currentURI?.spec).is(FILE);
 
     await sleep_frames(3);
   });
@@ -190,7 +191,7 @@ add_task(async function test_include_selector() {
     const standard_count = standard_hints.length;
 
     await keys("<Esc>");
-    await sleep_frames(3);
+    await wait_for_mode("normal");
 
     // Now test with --include
     await keys("F");
@@ -254,11 +255,10 @@ add_task(async function test_pick_basic() {
 
 add_task(async function test_gI() {
   await BrowserTestUtils.withNewTab(INPUT_TEST_URI, async browser => {
-    await keys("gI");
-    await sleep_frames(5);
+    const get_focused_id = () => SpecialPowers.spawn(browser, [], () => content.document.activeElement?.id);
 
-    var focument_element = await SpecialPowers.spawn(browser, [], () => content.document.activeElement?.id);
-    is(focument_element, "vim-test-area", "should focus the largest editable element");
+    await keys("gI");
+    await waiter(get_focused_id).is("vim-test-area", "should focus the largest editable element");
 
     // make ^ smaller
     await SpecialPowers.spawn(browser, [], () => {
@@ -268,10 +268,10 @@ add_task(async function test_gI() {
     });
 
     await keys("<Escape>gI");
-    await sleep_frames(5);
-
-    var focument_element = await SpecialPowers.spawn(browser, [], () => content.document.activeElement?.id);
-    is(focument_element, "contenteditable-div-with-role-textbox", "should focus the largest editable element");
+    await waiter(get_focused_id).is(
+      "contenteditable-div-with-role-textbox",
+      "should focus the largest editable element",
+    );
   });
 });
 
@@ -284,7 +284,6 @@ add_task(async function test_expandable_content_can_be_hinted() {
       summary.scrollIntoView();
       return (summary as any).parentElement!.open;
     });
-    await sleep_frames(10);
     is(is_open, false, "<details> content should be hidden by default");
 
     await keys("f");
@@ -423,6 +422,7 @@ add_task(async function test_numeric_hint_generator() {
 
   await BrowserTestUtils.withNewTab(FILE, async _browser => {
     const initial_tab_count = gBrowser.tabs.length;
+    const initial_tabs = new Set(gBrowser.tabs);
     await keys("F");
     await wait_for_hints();
 
@@ -432,14 +432,12 @@ add_task(async function test_numeric_hint_generator() {
     is(hints[9]?.label, "10");
 
     await keys("1<CR>");
-    await sleep_frames(3);
 
-    const final_tab_count = gBrowser.tabs.length;
-    is(final_tab_count, initial_tab_count + 1, "<CR> should select first hint");
-    is(GlideBrowser.state.mode, "normal", "Mode should return to 'normal' after following hint");
+    await waiter(() => gBrowser.tabs.length).is(initial_tab_count + 1, "<CR> should select first hint");
+    await wait_for_mode("normal", "Mode should return to 'normal' after following hint");
 
-    if (final_tab_count > initial_tab_count) {
-      const new_tab = gBrowser.tabs[gBrowser.tabs.length - 1];
+    const new_tab = gBrowser.tabs.find(tab => !initial_tabs.has(tab));
+    if (new_tab) {
       gBrowser.removeTab(new_tab);
     }
   });
@@ -701,5 +699,48 @@ add_task(async function test_yf_copies_link_url() {
 
     clipboard_text = await navigator.clipboard.readText();
     is(clipboard_text, "1234567890", "Phone number should be copied to clipboard");
+  });
+});
+
+add_task(async function test_partially_covered_elements_are_hinted() {
+  await reload_config(function _() {});
+
+  // mimics the layout of Google search results, where the "Translate this page" link is
+  // overlaid on top of the result link, covering the center of the result link.
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><title>Test</title></head>
+    <body>
+      <div style="position: relative; width: 400px">
+        <a id="result" href="https://example.com/result" style="display: block">
+          <div style="height: 40px"></div>
+          <h3 style="margin: 0; height: 30px">Result title</h3>
+        </a>
+        <div style="position: absolute; top: 0; left: 0; width: 100%; height: 45px">
+          <a id="translate" href="https://example.com/translate">Translate this page</a>
+        </div>
+      </div>
+
+      <div style="position: relative; width: 400px">
+        <a id="covered" href="https://example.com/covered" style="display: block; height: 40px">Covered</a>
+        <div style="position: absolute; inset: 0; background: white"></div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  await BrowserTestUtils.withNewTab("data:text/html," + encodeURI(html), async () => {
+    await keys("f");
+    await wait_for_hints();
+
+    isjson(
+      GlideHints.get_active_hints().map((hint) => hint.element_id).sort(),
+      ["result", "translate"],
+      "partially covered links should be hinted, but fully covered links should not",
+    );
+
+    await keys("<esc>");
+    await wait_for_mode("normal");
   });
 });

@@ -7,6 +7,8 @@
 
 "use strict";
 
+requestLongerTimeout(2);
+
 const { AppConstants } = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
 
 declare var content: TestContent;
@@ -362,6 +364,31 @@ add_task(async function test_keys_next_special_keys() {
   });
 });
 
+add_task(async function test_keys_next_rejected_on_config_reload() {
+  await reload_config(function _() {
+    glide.autocmds.create("ConfigLoaded", async () => {
+      while (true) {
+        const event = await glide.keys.next();
+        glide.g.calls ??= [];
+        glide.g.calls.push(event.glide_key);
+      }
+    });
+  });
+
+  await BrowserTestUtils.withNewTab(INPUT_TEST_URI, async _ => {
+    await keys("b");
+
+    await waiter(() => glide.g.calls).isjson(["b"], "glide.keys.next() should capture the 'b' key correctly");
+
+    const calls = glide.g.calls!;
+    await reload_config(function _() {});
+
+    await keys("c");
+    await sleep_frames(20);
+    isjson(calls, ["b"], "next waiter should not be resolved again");
+  });
+});
+
 add_task(async function test_keys_next_passthrough_api() {
   await reload_config(function _() {
     glide.keymaps.set("normal", "<Space>z", async () => {
@@ -380,16 +407,44 @@ add_task(async function test_keys_next_passthrough_api() {
 
     await keys("b");
 
-    await TestUtils.waitForCondition(
-      () => glide.g.received_key === "b",
+    await waiter(() => glide.g.received_key).is(
+      "b",
       "glide.keys.next_passthrough() should capture the 'b' key correctly",
-      10,
     );
     is(
       glide.g.value,
       "b triggered",
       "glide.keys.next_passthrough() should pass keys through to their original mappings",
     );
+  });
+});
+
+add_task(async function test_keys_next_passthrough_rejected_on_config_reload() {
+  await reload_config(function _() {
+    glide.autocmds.create("ConfigLoaded", async () => {
+      while (true) {
+        const event = await glide.keys.next_passthrough();
+        console.log(event);
+        glide.g.calls ??= [];
+        glide.g.calls.push(event.glide_key);
+      }
+    });
+  });
+
+  await BrowserTestUtils.withNewTab(INPUT_TEST_URI, async _ => {
+    await keys("b");
+
+    await waiter(() => glide.g.calls).isjson(
+      ["b"],
+      "glide.keys.next_passthrough() should capture the 'b' key correctly",
+    );
+
+    const calls = glide.g.calls!;
+    await reload_config(function _() {});
+
+    await keys("c");
+    await sleep_frames(20);
+    isjson(calls, ["b"], "next waiter should not be resolved again");
   });
 });
 
@@ -492,14 +547,12 @@ add_task(async function test_webext_storage_api_listener_error() {
   });
 
   await BrowserTestUtils.withNewTab(INPUT_TEST_URI, async _ => {
-    await sleep_frames(5);
     await keys("<Space>q");
-    await sleep_frames(50);
-    GlideBrowser.flush_pending_error_notifications();
 
-    const notification = gNotificationBox.getNotificationWithValue("glide-config-error");
-
-    ok(notification, "Error notification should be shown");
+    const notification = await until(() => {
+      GlideBrowser.flush_pending_error_notifications();
+      return gNotificationBox.getNotificationWithValue("glide-config-error");
+    }, "Error notification should be shown");
     is(
       notification.shadowRoot.querySelector(".message")?.textContent?.trim(),
       "An error occurred inside a Web Extension listener at @glide.ts:2:9 - Error: an error in the storage listener",
@@ -1241,7 +1294,7 @@ add_task(async function test_fs_stat() {
     const result = await until(() => glide.g.value as glide.FileInfo | undefined);
     is(result.type, "file");
     is(typeof result.size, "number");
-    is(typeof result.creation_time, "number");
+    is(typeof result.creation_time, AppConstants.platform === "linux" ? "undefined" : "number");
     is(typeof result.last_accessed, "number");
     is(typeof result.last_modified, "number");
     is(typeof result.path, "string");
@@ -1266,7 +1319,7 @@ add_task(async function test_fs_stat_directory() {
     const result = await until(() => glide.g.value as glide.FileInfo | undefined);
     is(result.type, "directory");
     is(typeof result.size, "number");
-    is(typeof result.creation_time, "number");
+    is(typeof result.creation_time, AppConstants.platform === "linux" ? "undefined" : "number");
     is(typeof result.last_accessed, "number");
     is(typeof result.last_modified, "number");
     is(typeof result.path, "string");

@@ -10,6 +10,9 @@ pref("browser.newtabpage.activity-stream.feeds.topsites", false);
 // (e.g. firefox browser dom updates)
 pref("app.update.auto", false);
 
+// Firefox 157 turned on the "Nova" UI redesign by default, which is super ugly.
+pref("browser.nova.enabled", false);
+
 // disable AI by default
 pref("browser.ml.enable", false);
 pref("browser.ml.chat.menu", false);
@@ -25,6 +28,8 @@ pref("browser.tabs.groups.smart.enabled", false);
 pref("browser.ml.pageAssist.enabled", false);
 pref("browser.ml.smartAssist.enabled", false);
 pref("browser.ml.smartAssist.overrideNewTab", false);
+pref("browser.ai.control.linkPreviewKeyPoints", "blocked");
+pref("browser.preferences.aiControls", true); // experimental UI for configuring AI features
 
 // extensions
 // these should be the same as browser/app/profile/firefox.js, but with the app version replaced with FIREFOX_VERSION

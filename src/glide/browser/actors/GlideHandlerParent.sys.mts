@@ -11,7 +11,15 @@ import type { ChildMessages, ChildQueries } from "./GlideHandlerChild.sys.mjs";
 const { assert_never } = ChromeUtils.importESModule("chrome://glide/content/utils/guards.mjs");
 
 export interface ParentMessages {
-  "Glide::StateUpdate": { state: State; meta?: StateChangeMeta };
+  "Glide::StateUpdate": {
+    state: State;
+    meta?: StateChangeMeta;
+
+    /**
+     * Whether automatic mode switching is disabled for `state.mode`.
+     */
+    switch_mode_disabled: boolean;
+  };
 
   /**
    * Trigger manual registration of user gesture activation.
@@ -60,7 +68,7 @@ export interface ParentMessages {
       | null;
   };
   "Glide::Move": { direction: "left" | "right" | "up" | "down" | "endline" };
-  "Glide::Scroll": { to: "page_up" | "page_down" | "top" | "bottom" };
+  "Glide::Scroll": { to: "half_page_up" | "half_page_down" | "page_up" | "page_down" | "top" | "bottom" };
   "Glide::Debug": null;
 }
 
@@ -149,7 +157,11 @@ export class GlideHandlerParent extends JSWindowActorParent<
     // note that this *should* never happen, as we remove our callback
     // in the `didDestroy()` method above.
     if (!this.has_been_destroyed()) {
-      this.send_async_message("Glide::StateUpdate", { state, meta });
+      this.send_async_message("Glide::StateUpdate", {
+        state,
+        meta,
+        switch_mode_disabled: this.glide_browser?.is_mode_switching_disabled() ?? false,
+      });
     }
   }
 
@@ -179,7 +191,22 @@ export class GlideHandlerParent extends JSWindowActorParent<
           // shouldn't actually be changed.
           //
           // we also send a state update message back to the content process to make sure its state is up to date.
-          this.send_async_message("Glide::StateUpdate", { state: this.glide_browser.state });
+          this.send_async_message("Glide::StateUpdate", {
+            state: this.glide_browser.state,
+            switch_mode_disabled: this.glide_browser.is_mode_switching_disabled(),
+          });
+          return;
+        }
+
+        if (message.data.mode === "command" && !message.data.force) {
+          // `command` mode is owned by the commandline widget, which switches to it itself when
+          // it is shown (and it closes itself on `focusout`, so its input can only ever gain focus
+          // through `show()`). a non-forced request to enter it can therefore only come from the
+          // chrome actor observing that `focusin`, which is redundant at best and harmful when the
+          // message is delivered late: after `close()` reset the mode to `normal` (leaving us stuck in
+          // `command` mode with no commandline) or after a `mode_change normal` mapping was executed
+          // while the commandline was still open (undoing the user's explicit mode change).
+          this.#log.debug("ignoring redundant request to enter command mode", message.data);
           return;
         }
 

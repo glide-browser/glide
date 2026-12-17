@@ -1,10 +1,19 @@
 diff --git a/browser/app/profile/firefox.js b/browser/app/profile/firefox.js
-index 04f3a34510a1e74bac6ebce5b981a1d404e2e178..0de0fd178de5983e99fe29c98756aa51cb8c52c9 100644
+index cf1a2392c553c747f75a01560f615b240a572831..cb6fe3f7a1d0af27878631ed0872736093536dd0 100644
 --- a/browser/app/profile/firefox.js
 +++ b/browser/app/profile/firefox.js
-@@ -3549,3 +3549,5 @@ pref("browser.settings-redesign.enabled", false);
- #if defined(MOZ_WIDGET_GTK)
- pref("widget.support-xdg-config", true, locked);
+@@ -2301,7 +2301,7 @@ pref("browser.aboutwelcome.experimentsGate.minDisplayMs", 3000);
+ pref("browser.aboutwelcome.experimentsGate.maxDisplayMs", 8000);
+ 
+ // Global Nova redesign enabled pref
+-pref("browser.nova.enabled", true, locked);
++pref("browser.nova.enabled", true);
+ 
+ // Disable singleProfile messaging mitigation (Bug 1963213) for multiProfile feature users
+ pref("messaging-system.profile.singleProfileMessaging.disable", true);
+@@ -3994,3 +3994,5 @@ pref("distribution.mozillaonline.ignore", true);
+ #ifdef XP_MACOSX
+   pref("browser.macAppMenu.setAsDefaultShown", false);
  #endif
 +
 +#include glide.js
