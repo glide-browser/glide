@@ -23,6 +23,8 @@ padding: 0.3em;
 
 ## Changes {% id="0.1.68a-changes" %}
 
+- Fixed Glide switching to `normal` mode while you're typing just after moving focus out of a page, e.g. to the address bar, the find bar, another tab or the other side of a split view
+
 # 0.1.67a
 
 ## Changes {% id="0.1.67a-changes" %}

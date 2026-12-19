@@ -141,6 +141,30 @@ export class GlideHandlerParent extends JSWindowActorParent<
     return this.browsingContext?.topChromeWindow?.GlideBrowser;
   }
 
+  /**
+   * Whether this actor belongs to a page that isn't focused, which includes tabs that have been closed.
+   */
+  #is_unfocused_page(): boolean {
+    if (!this.browsingContext?.isContent) {
+      return false;
+    }
+
+    let browser: Element | null | undefined = this.browsingContext.top.embedderElement;
+    if (!browser) {
+      return true;
+    }
+
+    // `<browser>`s can be nested, e.g. extension sidebars, so check each one up to the top-level window
+    while (browser) {
+      const document: Document = browser.ownerDocument!;
+      if (document.activeElement !== browser) {
+        return true;
+      }
+      browser = document.defaultView?.browsingContext?.embedderElement;
+    }
+    return false;
+  }
+
   get glide_hints() {
     return this.browsingContext?.topChromeWindow?.GlideHints;
   }
@@ -180,7 +204,12 @@ export class GlideHandlerParent extends JSWindowActorParent<
 
     switch (message.name) {
       case "Glide::ChangeMode": {
-        if (this.glide_browser?.is_mode_switching_disabled() && !message.data.force) {
+        const glide_browser = this.glide_browser;
+        if (!glide_browser) {
+          return;
+        }
+
+        if (!message.data.force && (glide_browser.is_mode_switching_disabled() || this.#is_unfocused_page())) {
           // the content process can request to switch modes on focus/blur events, which we do not want
           // to *actually* apply if `glide.o.switch_mode_on_focus === false`, so to prevent having to make
           // sure that state in the child is correct, we just allow optional mode change requests.
@@ -190,10 +219,14 @@ export class GlideHandlerParent extends JSWindowActorParent<
           // it's own `state` filled in, so it doesn't know that we're in `ignore` mode and thus that the mode
           // shouldn't actually be changed.
           //
+          // these requests can also arrive late, e.g. the `blur` from an <input> after focus has already moved to
+          // the address bar, which would put us in `normal` mode while typing. so we ignore pages that aren't focused,
+          // the browser UI also sees focus entering / leaving a page and changes the mode itself.
+          //
           // we also send a state update message back to the content process to make sure its state is up to date.
           this.send_async_message("Glide::StateUpdate", {
-            state: this.glide_browser.state,
-            switch_mode_disabled: this.glide_browser.is_mode_switching_disabled(),
+            state: glide_browser.state,
+            switch_mode_disabled: glide_browser.is_mode_switching_disabled(),
           });
           return;
         }
@@ -211,7 +244,7 @@ export class GlideHandlerParent extends JSWindowActorParent<
         }
 
         this.#log.debug("changing mode", message.data);
-        this.glide_browser?._change_mode(message.data.mode);
+        glide_browser._change_mode(message.data.mode);
         break;
       }
 

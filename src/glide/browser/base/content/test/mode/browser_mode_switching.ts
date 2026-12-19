@@ -10,6 +10,8 @@
 declare var content: TestContent;
 
 const FILE = "http://mochi.test:8888/browser/glide/browser/base/content/test/mode/input_test.html";
+// different origin so that it's loaded in a different process
+const OTHER_FILE = "http://example.com/browser/glide/browser/base/content/test/mode/input_test.html";
 const VIDEO_FILE = "http://mochi.test:8888/browser/glide/browser/base/content/test/mode/video_test.html";
 const AUTO_FOCUS_FILE = "http://mochi.test:8888/browser/glide/browser/base/content/test/mode/auto_focus.html";
 
@@ -112,4 +114,65 @@ add_task(async function test_page_auto_focusing_elements() {
       "we should still be in command mode because the mode is determined from the focused element in the browser UI",
     );
   });
+});
+
+/**
+ * Moves focus out of the given tab while its page is too busy to notice, so the page's `blur` event is
+ * only fired once the newly focused element has already updated the mode.
+ */
+async function move_focus_with_late_blur(tab: BrowserTab, move_focus: () => void) {
+  await focus_input(tab);
+  await wait_for_mode("insert");
+
+  // block the page from a timer so that this resolves *before* the page is blocked
+  await SpecialPowers.spawn(tab.linkedBrowser, [], async () => {
+    content.window.setTimeout(() => {
+      const end = Date.now() + 300;
+      while (Date.now() < end) {}
+    }, 0);
+  });
+  await sleep_frames(2);
+  move_focus();
+
+  // messages from a page are received in order, so the `blur` must've been handled once it replies to this
+  await SpecialPowers.spawn(tab.linkedBrowser, [], async () => {});
+  await sleep_frames(2);
+}
+
+async function focus_input(tab: BrowserTab) {
+  await SpecialPowers.spawn(tab.linkedBrowser, [], async () => {
+    (content.document.getElementById("input-1") as HTMLInputElement).focus();
+  });
+}
+
+add_task(async function test_late_blur__address_bar() {
+  await reload_config(function _() {});
+
+  using tab = await GlideTestUtils.new_tab(FILE);
+
+  await move_focus_with_late_blur(tab, () => gURLBar.focus());
+  is(glide.ctx.mode, "insert", "a late blur from the page should not exit insert mode in the address bar");
+});
+
+add_task(async function test_late_blur__other_tab() {
+  await reload_config(function _() {});
+
+  using other_tab = await GlideTestUtils.new_tab(OTHER_FILE);
+  await focus_input(other_tab);
+  using tab = await GlideTestUtils.new_tab(FILE);
+
+  await move_focus_with_late_blur(tab, () => (gBrowser.selectedTab = other_tab));
+  is(glide.ctx.mode, "insert", "a late blur from the previous tab should not exit insert mode in the current one");
+});
+
+add_task(async function test_late_blur__split_view() {
+  await reload_config(function _() {});
+
+  using other_tab = await GlideTestUtils.new_tab(OTHER_FILE);
+  await focus_input(other_tab);
+  using tab = await GlideTestUtils.new_tab(FILE);
+  gBrowser.addTabSplitView([other_tab, tab]);
+
+  await move_focus_with_late_blur(tab, () => other_tab.linkedBrowser.focus());
+  is(glide.ctx.mode, "insert", "a late blur from one side of a split view should not exit insert mode in the other");
 });
