@@ -7,6 +7,8 @@ declare namespace BrowserCommands {
     function gotoHistoryIndex(aEvent: any): boolean;
     function addTabSplitView(): void;
     function separateTabSplitView(): void;
+    function reverseTabsSplitView(): void;
+    function closeTabsSplitView(): void;
     function duplicateTab(): void;
     function reloadOrDuplicate(aEvent: any): void;
     function reload(): void;

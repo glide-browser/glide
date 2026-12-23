@@ -958,6 +958,7 @@ export const WINDOW_PROPERTIES = new Set([
   "WorkerNavigator",
   "Worklet",
   "WorkletGlobalScope",
+  "WorkletPerformance",
   "WrapperCachedNonISupportsTestInterface",
   "WritableStream",
   "WritableStreamDefaultController",

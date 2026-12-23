@@ -23,6 +23,8 @@ padding: 0.3em;
 
 ## Changes {% id="0.1.68a-changes" %}
 
+- Bumped Firefox from 162.0b5 to 163.0b3
+- Some parts of the UI now use Firefox's Nova styling, as Firefox is completely removing the old styling
 - Fixed Glide switching to `normal` mode while you're typing just after moving focus out of a page, e.g. to the address bar, the find bar, another tab or the other side of a split view
 
 # 0.1.67a

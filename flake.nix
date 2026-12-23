@@ -77,17 +77,21 @@
           doCheck = false;
         });
 
-        # Firefox requires NSS >= 3.134, but nixpkgs only has 3.124 at the time of writing.
+        # Firefox requires NSS >= 3.135, but nixpkgs only has 3.124 at the time of writing.
         nss_latest = pkgs.nss_latest.overrideAttrs (old: rec {
-          version = "3.134";
+          version = "3.135";
           src = pkgs.fetchFromGitHub {
             owner = "nss-dev";
             repo = "nss";
             rev = "NSS_${lib.replaceStrings ["."] ["_"] version}_RTM";
-            hash = "sha256-xTAKUzXyPcuLiDZxIixd0/WOaH785MAS6CaypZonM08=";
+            hash = "sha256-bTdaE66bojcUwNV3oCIxwgGUt1niBDEbNL+k623p5zs=";
           };
           postPatch = (old.postPatch or "") + ''
             sed -i '/^generate_pkg_config$/d' build.sh
+            # 3.135 passes this relative to the checkout, which nixpkgs' own sed (pointing it at $out) doesn't match.
+            substituteInPlace build.sh --replace-fail \
+              '-Dnss_dist_dir="<(DEPTH)/$(relative_to_cwd "$dist_dir")"' \
+              '-Dnss_dist_dir="$dist_dir"'
           '';
         });
 

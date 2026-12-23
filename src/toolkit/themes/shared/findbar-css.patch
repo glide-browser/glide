@@ -1,0 +1,14 @@
+diff --git a/toolkit/themes/shared/findbar.css b/toolkit/themes/shared/findbar.css
+index 9cfe52c4cb271e2f05532e2fd14940bed197a4eb..706d7f98dbe83e17182b917e1aa9a3032e0fc32d 100644
+--- a/toolkit/themes/shared/findbar.css
++++ b/toolkit/themes/shared/findbar.css
+@@ -84,7 +84,8 @@ xul|findbar {
+   color: var(--toolbar-field-text-color);
+   min-height: 28px;
+   border: var(--border-width) solid var(--border-color-interactive);
+-  border-radius: var(--border-radius-xlarge);
++  /* glide: this token only exists when `browser.nova.enabled` is set. */
++  border-radius: var(--border-radius-xlarge, var(--border-radius-small));
+   outline: none;
+   margin: 0;
+   padding-inline-start: var(--space-medium);

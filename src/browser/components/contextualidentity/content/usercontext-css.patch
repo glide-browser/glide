@@ -1,0 +1,19 @@
+diff --git a/browser/components/contextualidentity/content/usercontext.css b/browser/components/contextualidentity/content/usercontext.css
+index 9ae2b61be477ffcfd9f9620b4ec3cade24a5e7a1..f361c8cb52f680fbaafad9481c93059e3ed9bb62 100644
+--- a/browser/components/contextualidentity/content/usercontext.css
++++ b/browser/components/contextualidentity/content/usercontext.css
+@@ -10,6 +10,14 @@
+    Under nova every container surface (tab stroke, selected tab outline, icons,
+    URL-bar button, container editor color swatches) uses --identity-color,
+    a per-color light/dark shade. */
++/* glide: Firefox only defines --identity-color when `browser.nova.enabled` is set,
++   but uses it unconditionally for the container icons in history and tab lists. */
++@media not -moz-pref("browser.nova.enabled") {
++  [class*="identity-color-"] {
++    --identity-color: var(--identity-icon-color);
++  }
++}
++
+ .identity-color-blue {
+   --identity-tab-color: #37adff;
+   --identity-icon-color: #37adff;
