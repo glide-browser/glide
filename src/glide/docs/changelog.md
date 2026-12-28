@@ -19,6 +19,10 @@ padding: 0.3em;
 
 # Changelog
 
+# 0.1.69a
+
+## Changes {% id="0.1.69a-changes" %}
+
 # 0.1.68a
 
 ## Changes {% id="0.1.68a-changes" %}
