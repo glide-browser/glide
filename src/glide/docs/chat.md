@@ -1,3 +1,5 @@
+{% meta description="Where to talk about Glide: the Zulip chat, the #glide IRC channel on Libera.Chat, and GitHub discussions." /%}
+
 # Chat
 
 The primary real-time discussion channel is a [Zulip](https://zulip.com) organisation, hosted at [glide.zulipchat.com](https://glide.zulipchat.com).

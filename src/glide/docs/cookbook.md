@@ -1,3 +1,5 @@
+{% meta title="Config cookbook" description="Glide config examples to copy and adapt: per-site prefs and keymaps, text macros, switching to a tab, hiding the tab bar, a custom homepage and more." /%}
+
 # Cookbook
 
 Modular config examples you can copy and adapt.

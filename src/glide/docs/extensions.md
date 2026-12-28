@@ -1,3 +1,5 @@
+{% meta title="Web extensions API" description="Call the web extensions browser API directly from your Glide config, and where it differs from the standard API." /%}
+
 # Extensions
 
 Glide lets you access the [web extensions](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Browser_support_for_JavaScript_APIs) `browser` API directly in the [config](config.md) file.

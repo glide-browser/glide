@@ -1,3 +1,5 @@
+{% meta title="TypeScript config" description="Configure Glide with a TypeScript file: where glide.ts is loaded from, how it is evaluated, customising the browser UI, types, and a recommended tsconfig." /%}
+
 # Config
 
 Glide supports configuration through a [TypeScript](#config-evaluation) file.

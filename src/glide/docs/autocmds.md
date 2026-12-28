@@ -1,3 +1,5 @@
+{% meta description="Run code from your Glide config when something happens, e.g. when the URL or mode changes, the config is loaded, or an add-on is installed." /%}
+
 {% toc selector="h1[id], h2[id]" /%}
 
 # Autocmds

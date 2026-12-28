@@ -1,3 +1,5 @@
+{% meta title="Text editing" description="Glide's vim-like key mappings for editing text on web pages, and where they intentionally differ from vim." /%}
+
 # Editor
 
 Glide provides builtin keymappings for editing text. These keymappings generally follow the same model as [vim](https://www.vim.org/), however there are _many_ missing mappings. Glide also intentionally diverges from the keymappings in vim so that we can provide a better web browsing experience.

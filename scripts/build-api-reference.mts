@@ -71,7 +71,7 @@ async function main() {
 
         Do not edit it manually! Any changes will be lost.
       -->
-      {% meta title="API" %}{% /meta %}
+      {% meta title="Config API reference" description="Reference for the glide object in your config: keymaps, hints, tabs, prefs, options, styles, excmds, autocmds, the file system and processes." /%}
       {% styles %}
       ${STYLES}
       {% /styles %}

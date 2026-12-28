@@ -1,3 +1,5 @@
+{% meta title="Glide Browser: a keyboard-focused browser built on Firefox" description="An extensible, keyboard-focused web browser built on Firefox, with vim-style keymaps, link hints, and a TypeScript config. For macOS, Linux and Windows." /%}
+
 {% head %}
 
 <link rel="stylesheet" href="./index.css?v=" />

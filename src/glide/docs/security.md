@@ -1,3 +1,5 @@
+{% meta description="How Glide isolates your config from the main browser process, and how to report a security issue." /%}
+
 # Security
 
 Evaluating user-defined code in the main browser process introduces a large attack surface, as such Glide has taken the following precautions:

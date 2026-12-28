@@ -72,6 +72,8 @@ const SIDEBAR: SidebarEntry[] = [
   { name: "Chat", href: "chat.html" },
 ];
 
+const SITE_NAME = "Glide Browser";
+
 // overrides for certain cases where we render type declarations differently
 const API_REF_TO_HREF_MAP: Record<string, string> = { "glide.Options": "glide.o" };
 
@@ -117,15 +119,17 @@ export async function markdown_to_html(
   const rel_to_dist = "../".repeat(props.nested_count - 1).slice(0, -1) || ".";
   const current_href = rel_to_dist + "/" + props.relative_dist_path;
 
-  const title = state.title ?? "Glide Docs";
-  const description = state.description ?? "an extensible and keyboard-focused web browser.";
+  const title = state.title ?? "Docs";
+  const description = state.description ?? "An extensible and keyboard-focused web browser built on Firefox.";
+
+  const full_title = props.relative_dist_path === "index.html" ? title : `${title} - ${SITE_NAME}`;
 
   return html`
     <!DOCTYPE html>
     <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
       <head>
         <meta charset="utf-8" />
-        <title>${title}</title>
+        <title>${full_title}</title>
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1.0, user-scalable=yes"
@@ -140,7 +144,7 @@ export async function markdown_to_html(
         <meta property="og:type" content="website" />
         <meta property="og:url" content="${canonical_url(props.relative_dist_path)}" />
         <meta property="og:image" content="https://glide-browser.app/logo1024.png" />
-        <meta property="og:site_name" content="Glide Browser" />
+        <meta property="og:site_name" content="${SITE_NAME}" />
 
         <meta name="twitter:card" content="summary" />
         <meta name="twitter:title" content="${title}" />

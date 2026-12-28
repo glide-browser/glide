@@ -1,3 +1,5 @@
+{% meta title="Differences from Firefox" description="What Glide changes compared to stock Firefox: no AI features by default, Betterfox, userChrome.css support, updates, and the Firefox version it targets." /%}
+
 # Firefox
 
 Glide extends and heavily builds on top of Firefox but for the most part Glide is purely additional; however there are some key changes that have been made to the base Firefox build:

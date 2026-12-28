@@ -1,3 +1,5 @@
+{% meta description="How to build Glide from source, set up your editor, run the tests, debug problems and update the docs." /%}
+
 # Contributing
 
 ## Building
@@ -253,6 +255,8 @@ pnpm mach test glide/browser/base/content/test/config/dist/browser_include.js
 ### Docs
 
 The docs pages are written in Markdown and located in the [`path:src/glide/docs/`](/src/glide/docs) directory. The markdown is then converted to HTML using a custom [Markdoc](https://markdoc.dev/) integration in [`path:src/glide/browser/base/content/docs.mts`](/src/glide/browser/base/content/docs.mts).
+
+Every page should set a `description` with the `meta` Markdoc tag at the top of the file, as that is what search engines and link previews show.
 
 Syntax highlighting is performed by [Shiki](https://shiki.style/) with a custom version of the [Tokyo Night](https://github.com/shikijs/textmate-grammars-themes/blob/main/packages/tm-themes/themes/tokyo-night.json) theme.
 

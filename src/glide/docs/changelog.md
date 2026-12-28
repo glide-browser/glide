@@ -1,3 +1,5 @@
+{% meta description="What changed in each Glide release." /%}
+
 {% styles %}
 #changelog {
 padding-top: unset !important;

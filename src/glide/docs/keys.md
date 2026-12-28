@@ -1,3 +1,5 @@
+{% meta title="Key mappings" description="Define and delete key mappings in Glide with the same syntax as vim, including modifiers, special keys and different keyboard layouts." /%}
+
 # Keys
 
 > [!NOTE]

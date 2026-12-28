@@ -1,3 +1,5 @@
+{% meta description="Glide has the same privacy considerations as Firefox, with Betterfox included by default, and aims for as much privacy as possible without breakage." /%}
+
 # Privacy
 
 Generally, Glide has the same privacy considerations as Firefox, with [Betterfox](https://github.com/yokoffing/Betterfox) included by default.

@@ -1,3 +1,5 @@
+{% meta description="Click links, buttons and inputs with just the keyboard: how Glide's hint mode works, which elements get labels, and custom hint actions." /%}
+
 # Hints
 
 Glide supports a `hint` mode that lets you operate web pages entirely using the keyboard.

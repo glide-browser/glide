@@ -1,4 +1,4 @@
-{% meta description="Using Glide's commandline for executing excmds, switching tabs, and creating custom pickers." %}{% /meta %}
+{% meta description="Using Glide's commandline for executing excmds, switching tabs, and creating custom pickers." /%}
 
 # CommandLine
 

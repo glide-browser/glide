@@ -1,3 +1,5 @@
+{% meta description="Who Glide is for, why it is built on Firefox, how it compares to extensions like Tridactyl, DRM content, and fixing key mapping conflicts." /%}
+
 # Frequently asked questions
 
 {% details heading=true %} {% slot "summary" %}Who is Glide for?

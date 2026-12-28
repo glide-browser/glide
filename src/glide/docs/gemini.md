@@ -1,3 +1,5 @@
+{% meta title="Gemini protocol" description="Glide's experimental support for browsing gemini:// pages: unsupported features, how certificates are handled, and custom styles." /%}
+
 # Gemini
 
 Glide has experimental support for the `bash:gemini://` [protocol](https://geminiprotocol.net/). A lightweight, document oriented protocol.
