@@ -22,4 +22,4 @@ are some differences:
 
 ## Availability
 
-Currently, the `browser` API has similar restrictions to standard web extensions where it will not function on certain protected pages such as `about:config` or `addons.mozilla.org`. This will be fixed in the future.
+The `browser` API also works on pages that standard web extensions cannot access, such as `addons.mozilla.org`. However, scripts cannot be injected into internal pages such as `about:config`, e.g. with `browser.scripting.executeScript()`.
