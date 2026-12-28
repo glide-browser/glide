@@ -453,7 +453,7 @@ Thanks to [@peff](https://github.com/peff) for the contribution!
 ## Changes {% id="0.1.56a-changes" %}
 
 - Bumped Firefox from 146.0b9 to 147.0b3
-- Added support for nested [`glide.unstable.include()`](api.md#glide.unstable.include) calls
+- Added support for nested [`glide.unstable.include()`](api.md#glide.include) calls
 - Added [`glide.modes.list()`](api.md#glide.modes.list)
 - Added [`glide.commandline.is_active()`](api.md#glide.commandline.is_active)
 - Added support for overriding commandline custom option matching so you can bring your own fuzzy finder
@@ -581,8 +581,8 @@ glide.keymaps.set(
 - Bumped Firefox from 146.0b4 to 146.0b9
 - Added `gU` keymapping to go to the root of the current URL hierarchy
 - Added `gu` keymapping to go up the URL hierarchy
-- Added [`CommandLineExit`](./autocmds.md#CommandLineExit) autocmd
-- Added [`glide.commandline.show()`](./api.md#glide.commandline.show())
+- Added [`CommandLineExit`](./autocmds.md#commandlineexit) autocmd
+- Added [`glide.commandline.show()`](./api.md#glide.commandline.show)
 - Added support for removing autocmds with [`glide.autocmds.remove()`](./api.md#glide.autocmds.remove)
 - Added [`glide.content.fn()`](./api.md#glide.content.fn) for marking callbacks as executing in the content process, currently supported in `glide.keymaps.set()` and `glide.excmds.create()`
 - Added [`glide.o.switch_mode_on_focus`](./api.md#glide.o.switch_mode_on_focus) for disabling automatic mode switching
@@ -649,7 +649,7 @@ Note that this also changes the scroll behaviour when using arrow keys directly.
 - Added [`glide.ctx.firefox_version`](api.md#glide.ctx.firefox_version) for accessing the Firefox version that Glide is based off of
 - Added opt-in JPEG XL support
   - Thanks to [@SED4906](https://github.com/SED4906) for the contribution!
-- Removed relative path limitations in [`glide.unstable.include()`](api.md#glide.unstable.include), you can now pass absolute paths
+- Removed relative path limitations in [`glide.unstable.include()`](api.md#glide.include), you can now pass absolute paths
 - Fixed scrolling while editable elments are focused, e.g. `<C-d>` will now actually scroll the page down.
 - Fixed `path:org.mozilla` references in DBus names on Linux, we now use `path:app.glide_browser` instead
   - Thanks [@thomascft](https://github.com/thomascft) for the contribution!
