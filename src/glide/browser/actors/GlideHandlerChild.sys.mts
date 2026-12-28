@@ -981,9 +981,18 @@ export class GlideHandlerChild extends JSWindowActorChild<
    * Given an element, recursively looks through `activeElement`s in shadow
    * roots until there is no more shadow roots.
    *
+   * If the element is internal to one that Firefox implements with its own shadow root, e.g. each
+   * segment of an `<input type="date">` is a focusable `<span>`, then this starts from the element
+   * that the page actually contains, as we can get events for the internal ones.
+   *
    * Pre condition: the given `element` has been focused.
    */
   #get_active_nested_shadow_root_elem(element: HTMLElement): HTMLElement {
+    const containing_root = element.containingShadowRoot;
+    if (containing_root?.isUAWidget()) {
+      element = containing_root.host as HTMLElement;
+    }
+
     const root = element.shadowRoot;
     if (!root) {
       return element;

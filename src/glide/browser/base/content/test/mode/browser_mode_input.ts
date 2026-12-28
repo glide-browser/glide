@@ -126,6 +126,35 @@ add_task(async function test_direct_click_nested_shadow_dom() {
   });
 });
 
+add_task(async function test_date_input_stays_in_insert_mode_between_segments() {
+  await BrowserTestUtils.withNewTab(FILE, async browser => {
+    await SpecialPowers.spawn(browser, [], async () => {
+      content.document.getElementById("date-input")!.focus();
+    });
+    await wait_for_mode("insert");
+
+    // each segment moves the focus to the next one once it's filled in, the day and the month
+    // are the same as their order depends on the locale
+    for (const key of "01012003") {
+      await keys(key);
+      await sleep_frames(5);
+      is(GlideBrowser.state.mode, "insert", `should still be in insert mode after typing ${key}`);
+    }
+
+    const value = await SpecialPowers.spawn(
+      browser,
+      [],
+      async () => content.document.getElementById<HTMLInputElement>("date-input")!.value,
+    );
+    is(value, "2003-01-01", "every key press, including zeroes, should be entered into the date input");
+
+    await SpecialPowers.spawn(browser, [], async () => {
+      content.document.getElementById("date-input")!.blur();
+    });
+    await wait_for_mode("normal", "leaving the date input should exit insert mode");
+  });
+});
+
 add_task(async function test_focus_contenteditable_div_textbox_role() {
   await BrowserTestUtils.withNewTab(FILE, async browser => {
     await SpecialPowers.spawn(browser, [], async () =>
