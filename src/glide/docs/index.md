@@ -22,13 +22,12 @@ Features:
 id="demo-video"
 width="690"
 height="497"
-thumb="./demo-thumb.webp"
+poster="./demo-thumb.webp"
 controls
 autoplay
 muted
 loop
-title="Demo video showing Glide features including keyboard navigation and config editing"
-
+title="Demo video showing Glide features including keyboard navigation and config editing">
 <source src="./demo.webm" type="video/webm" />
 <source src="./demo.mp4" type="video/mp4" />
 </video>
