@@ -25,6 +25,7 @@ height="497"
 thumb="./demo-thumb.webp"
 controls
 autoplay
+muted
 loop
 title="Demo video showing Glide features including keyboard navigation and config editing"
 
