@@ -75,6 +75,30 @@ class GlideTestUtilsClass {
   }
 
   /**
+   * Calls `open` and waits for it to open a window with the given `windowtype`, e.g. `Places:Organizer`.
+   *
+   * For browser windows, use `new_window()` instead.
+   *
+   * Assign this with `await using` so that the window is closed at the end of the scope.
+   */
+  async open_non_browser_window(
+    windowtype: string,
+    open: () => void,
+  ): Promise<Window & { [Symbol.asyncDispose](): Promise<void> }> {
+    const opened = g.BrowserTestUtils.domWindowOpenedAndLoaded(
+      null,
+      (win: Window) => win.document?.documentElement?.getAttribute("windowtype") === windowtype,
+    );
+    open();
+    const win = await opened;
+    return Object.assign(win, {
+      async [Symbol.asyncDispose]() {
+        await g.BrowserTestUtils.closeWindow(win);
+      },
+    });
+  }
+
+  /**
    * Extracts the function body to a string, writes that to `glide.ts` in
    * the current profile directory and simulates `:config_reload`.
    *
