@@ -12,7 +12,7 @@ import type { Jumplist } from "./plugins/jumplist.mts";
 import type { Sandbox } from "./sandbox.mts";
 import type { ExtensionContentFunction } from "./utils/ipc.mts";
 
-const { CONFIG_URI } = ChromeUtils.importESModule("chrome://glide/content/browser-constants.mjs");
+const { CARET_STYLE, CONFIG_URI } = ChromeUtils.importESModule("chrome://glide/content/browser-constants.mjs");
 const { make_glide_api, make_buffer_options, firefox_addon_to_glide } = ChromeUtils.importESModule(
   "chrome://glide/content/browser-api.mjs",
   { global: "current" },
@@ -1391,7 +1391,6 @@ class GlideBrowserClass {
     return Object.keys(this._modes) as GlideMode[];
   }
 
-  // must correspond exactly with `src/glide/cpp/Glide.h::GlideCaretStyle`
   #mode_to_style_enum(mode: GlideMode): number {
     const cfg = this._modes[mode];
     if (!cfg) {
@@ -1400,11 +1399,11 @@ class GlideBrowserClass {
 
     switch (cfg.caret) {
       case "block":
-        return 0;
+        return CARET_STYLE.block;
       case "underline":
-        return 1;
+        return CARET_STYLE.underline;
       case "line":
-        return 2;
+        return CARET_STYLE.line;
       default:
         throw assert_never(cfg.caret);
     }
