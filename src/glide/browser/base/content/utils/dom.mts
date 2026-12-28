@@ -79,6 +79,8 @@ function is_editable_html_input(element: HTMLInputElement): boolean | null {
     case "number":
     case "password":
     case "date":
+    case "time":
+    case "datetime-local":
     case "tel":
       return true;
   }

@@ -24,6 +24,7 @@ padding: 0.3em;
 ## Changes {% id="0.1.69a-changes" %}
 
 - [Fixed](https://github.com/glide-browser/glide/discussions/356) Glide switching to `normal` mode when moving between the day, month and year of a date input, which meant that you couldn't type zeroes
+- Fixed Glide not switching to `insert` mode when focusing `time` and `datetime-local` inputs
 
 # 0.1.68a
 

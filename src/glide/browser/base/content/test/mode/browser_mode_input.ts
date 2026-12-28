@@ -155,6 +155,27 @@ add_task(async function test_date_input_stays_in_insert_mode_between_segments() 
   });
 });
 
+add_task(async function test_time_inputs_activate_insert_mode() {
+  await BrowserTestUtils.withNewTab(FILE, async browser => {
+    for (const id of ["time-input", "datetime-local-input"]) {
+      await SpecialPowers.spawn(browser, [id], async id => {
+        content.document.getElementById(id)!.focus();
+      });
+      await sleep_frames(5);
+      is(GlideBrowser.state.mode, "insert", `focusing ${id} should enter insert mode`);
+
+      await keys("0101");
+      await sleep_frames(5);
+      is(GlideBrowser.state.mode, "insert", `should still be in insert mode after typing in ${id}`);
+
+      await SpecialPowers.spawn(browser, [id], async id => {
+        content.document.getElementById(id)!.blur();
+      });
+      await wait_for_mode("normal");
+    }
+  });
+});
+
 add_task(async function test_focus_contenteditable_div_textbox_role() {
   await BrowserTestUtils.withNewTab(FILE, async browser => {
     await SpecialPowers.spawn(browser, [], async () =>
