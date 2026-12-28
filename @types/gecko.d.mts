@@ -335,6 +335,7 @@ declare namespace MockedExports {
     "chrome://glide/content/text-objects.mjs": typeof import("../src/glide/browser/base/content/text-objects.mts");
     "chrome://glide/content/hinting.mjs": typeof import("../src/glide/browser/base/content/hinting.mts");
     "chrome://glide/content/please.mjs": typeof import("../src/glide/browser/base/content/please.mts");
+    "chrome://glide/content/profile-files.mjs": typeof import("../src/glide/browser/base/content/profile-files.mts");
 
     // internal / default plugins
     "chrome://glide/content/plugins/shims.mjs": typeof import("../src/glide/browser/base/content/plugins/shims.mts");

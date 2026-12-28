@@ -60,6 +60,8 @@ globalThis.ChromeUtils = {
         return a_require(`${SRC_DIR}/glide/browser/base/content/utils/browser-ui.mts`);
       case "chrome://glide/content/please.mjs":
         return a_require(`${SRC_DIR}/glide/browser/base/content/please.mts`);
+      case "chrome://glide/content/profile-files.mjs":
+        return a_require(`${SRC_DIR}/glide/browser/base/content/profile-files.mts`);
       case "chrome://glide/content/event-utils.mjs":
         return a_require(`${SRC_DIR}/glide/browser/base/content/event-utils.mts`);
 

@@ -657,7 +657,8 @@ export function make_glide_api(
 
     addons: {
       async install(xpi_url, opts): Promise<glide.AddonInstall> {
-        const cache = GlideBrowser.resolved_addons_cache_file;
+        const ProfileFiles = ChromeUtils.importESModule("chrome://glide/content/profile-files.mjs");
+        const cache = ProfileFiles.get_resolved_addons_cache_file();
         await cache.load(); // memoized
 
         if (!opts?.force) {

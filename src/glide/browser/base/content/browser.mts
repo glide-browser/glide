@@ -37,7 +37,7 @@ const { redefine_getter } = ChromeUtils.importESModule("chrome://glide/content/u
 const { create_sandbox } = ChromeUtils.importESModule("chrome://glide/content/sandbox.mjs");
 const { Messenger } = ChromeUtils.importESModule("chrome://glide/content/browser-messenger.mjs", { global: "current" });
 const Autocmds = ChromeUtils.importESModule("chrome://glide/content/browser-autocmds.mjs", { global: "current" });
-const { JSONFile } = ChromeUtils.importESModule("resource://gre/modules/JSONFile.sys.mjs");
+const ProfileFiles = ChromeUtils.importESModule("chrome://glide/content/profile-files.mjs");
 const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
 
 declare var document: Document & { documentElement: HTMLElement };
@@ -51,9 +51,6 @@ export interface StateChangeMeta {
    * yanking, we want to display a short animation first. */
   disable_auto_collapse?: boolean;
 }
-type ResolvedAddonCache = {
-  addons: Record<string, { id: string }>;
-};
 
 const _defaultState: State = { mode: "normal", operator: null };
 
@@ -201,7 +198,7 @@ class GlideBrowserClass {
     // store a bit indicating all Glide versions the current profile has used so that
     // we can provide helpful notifications when defaults are changed in the future
     this.on_startup(async () => {
-      const file = this.versions_file;
+      const file = ProfileFiles.get_versions_file();
       await file.load();
 
       if (file.data[Services.appinfo.version]) {
@@ -586,36 +583,6 @@ class GlideBrowserClass {
 
         extension.on("extension-proxy-context-load", listener);
       }),
-    );
-  }
-
-  /**
-   * Stores a `Record<XPI URL, AddonData>`, so that we can cache XPI URL -> id lookups, and avoid
-   * fetching XPI URLs unless we really need to.
-   */
-  get resolved_addons_cache_file(): TypedJSONFile<ResolvedAddonCache> {
-    // note: there is an invariant here that the profile directory cannot be changed in the window this code is running in
-    const cache_path = GlideBrowser.api.path.join(GlideBrowser.api.path.profile_dir, ".glide", "addons.json");
-
-    return redefine_getter(
-      this,
-      "resolved_addons_cache_file",
-      new JSONFile({
-        path: cache_path,
-        dataPostProcessor: (data): ResolvedAddonCache => !data.addons ? { ...data, addons: {} } : data,
-      }) as TypedJSONFile<ResolvedAddonCache>,
-    );
-  }
-
-  get versions_file(): TypedJSONFile<Record<string, boolean>> {
-    const file_path = GlideBrowser.api.path.join(GlideBrowser.api.path.profile_dir, ".glide", "versions.json");
-    return redefine_getter(
-      this,
-      "versions_file",
-      new JSONFile({
-        path: file_path,
-        dataPostProcessor: (data) => data ? data : {},
-      }) as TypedJSONFile<Record<string, boolean>>,
     );
   }
 
