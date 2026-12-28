@@ -47,6 +47,21 @@ async function main() {
       },
     });
 
+    if (html_file === "404.html") {
+      // cloudflare serves this page for any unknown path, so relative URLs would
+      // resolve to the wrong directory for nested paths, e.g. `/foo/bar`
+      for (const attribute of ["href", "src"]) {
+        rewriter.on(`[${attribute}]`, {
+          element(element) {
+            const value = element.getAttribute(attribute)!;
+            if (!value.startsWith("#") && !URL.canParse(value)) {
+              element.setAttribute(attribute, Path.posix.join("/", value));
+            }
+          },
+        });
+      }
+    }
+
     const absolute_path = Path.join(DOCS_DIST_DIR, html_file);
 
     try {
