@@ -253,9 +253,9 @@ add_task(async function test_Escape_to_exit_fullscreen() {
     await DOMFullscreenTestUtils.changeFullscreen(browser, true, {});
     is(window.fullScreen, true, "window should now be in full screen mode");
 
+    const exited_with_escape = DOMFullscreenTestUtils.waitForFullScreenState(browser, false);
     await keys("<esc>");
-
-    await DOMFullscreenTestUtils.waitForFullScreenState(browser, false);
+    await exited_with_escape;
     is(window.fullScreen, false, "window should not be in full screen mode after pressing Escape");
 
     // <Esc> from insert mode will still exit full screen, because this is a better
