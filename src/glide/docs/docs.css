@@ -623,6 +623,11 @@ ol li {
   position: relative;
 }
 
+/* room for two digits */
+ol:has(> li:nth-child(10)) > li {
+  padding-left: 4ch !important;
+}
+
 ol li::before {
   position: absolute;
   left: 0;
@@ -1241,10 +1246,6 @@ table th, table td {
   .copy-button svg {
     width: 1.25rem;
     height: 1.25rem;
-  }
-
-  ol li {
-    padding-left: 2ch !important;
   }
 
   .admonition {
