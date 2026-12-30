@@ -26,6 +26,14 @@ const STYLES = css`
   .index a {
     text-decoration: none;
   }
+
+  .index p {
+    overflow-x: auto;
+  }
+
+  .index .shiki-inline {
+    white-space: nowrap;
+  }
 `;
 
 const DISABLED_PROPERTIES = new Set([

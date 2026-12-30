@@ -19,6 +19,14 @@ margin-bottom: var(--line-height);
 .index a {
 text-decoration: none;
 }
+
+.index p {
+overflow-x: auto;
+}
+
+.index .shiki-inline {
+white-space: nowrap;
+}
 {% /styles %}
 {% toc selector="h1[id], h2[id]" /%}
 
