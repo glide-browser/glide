@@ -6,15 +6,12 @@ Modular config examples you can copy and adapt.
 {% /slot %}
 
 ```typescript
-glide.prefs.set("privacy.resistFingerprinting", true);
+glide.prefs.set("general.smoothScroll", true);
 
 glide.autocmds.create("UrlEnter", {
   hostname: "example.com",
 }, () => {
-  glide.buf.prefs.set(
-    "privacy.resistFingerprinting",
-    false,
-  );
+  glide.buf.prefs.set("general.smoothScroll", false);
 });
 ```
 
