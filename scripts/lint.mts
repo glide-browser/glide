@@ -18,6 +18,9 @@ export async function lint() {
   console.log("==> Checking formatting");
   await $`pnpm fmt:check`;
 
+  console.log("==> Checking changelog entries");
+  await $`pnpm check:changelog`;
+
   if (await $.which("zizmor", { nothrow: true })) {
     console.log("==> Running zizmor");
     await $`zizmor .`;

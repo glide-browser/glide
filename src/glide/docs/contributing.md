@@ -282,6 +282,22 @@ file:///path-to-glide-directory/src/glide/docs/dist/contributing.html
 >
 > You can also run _just_ the .md -> .html build step in watch mode with `pnpm dev:docs`.
 
+### Changelog
+
+Add a new file to the [`path:.changelog/`](/.changelog) directory for every change a user could notice. Files are named after the change, e.g. `path:time-input-insert-mode.md`.
+
+The contents of each file are merged into the [changelog](changelog.md) as-is when a release is made. This should usually be a single bullet, but can be any markdown syntax the docs supports, for example:
+
+```text {% caption=".changelog/time-input-insert-mode.md" %}
+- Fixed Glide not switching to `insert` mode when focusing `time` and `datetime-local` inputs
+```
+
+You shouldn't edit the changelog directly. You can see what the next version's section would be with:
+
+```bash
+pnpm changelog:preview
+```
+
 ### Debugging hints
 
 When debugging hints, the hint popups will disappear when you try to inspect them with the [Browser Toolbox](https://firefox-source-docs.mozilla.org/devtools-user/browser_toolbox/index.html). To prevent this, you can disable popup auto-hide in the Browser Toolbox, see the [Firefox docs](https://firefox-source-docs.mozilla.org/devtools-user/browser_toolbox/index.html#debugging-popups) for how to do so.

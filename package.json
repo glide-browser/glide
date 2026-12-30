@@ -39,6 +39,10 @@
     "firefox:download": "tsn scripts/firefox/download.mts",
     "firefox:version": "tsn scripts/firefox/version.mts",
 
+    "changelog:preview": "tsn scripts/changelog.mts preview",
+    "changelog:combine": "tsn scripts/changelog.mts combine",
+
+    "check:changelog": "tsn scripts/changelog.mts check",
     "check:license": "tsn scripts/firefox/license-check.mts",
     "fix:license": "tsn scripts/firefox/license-check.mts --fix",
 

@@ -10,6 +10,7 @@ PATH="node_modules/.bin:$PATH"
 oxlint --deny-warnings 2>/dev/null
 node --no-warnings --experimental-strip-types scripts/firefox/license-check.mts --quiet
 dprint check
+node --no-warnings --experimental-strip-types scripts/changelog.mts check
 tsc -p scripts/tsconfig.json
 if command -v zizmor &> /dev/null; then
     zizmor --quiet --no-progress .
