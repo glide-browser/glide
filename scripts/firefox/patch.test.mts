@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import Path from "node:path";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { ENGINE_DIR, ROOT_DIR, SRC_DIR } from "../canonical-paths.mts";
+import { scratch_repo } from "../test-utils.mts";
 import { apply_git_patches, get_patch_args } from "./patch.mts";
 
 // run against a scratch engine + src dir instead of the real checkout
@@ -19,6 +20,14 @@ vi.mock(import("../canonical-paths.mts"), async (import_original) => {
 if (!ROOT_DIR.startsWith(tmpdir() + Path.sep)) {
   throw new Error(`refusing to run the patch tests against ${ROOT_DIR}`);
 }
+
+const {
+  git,
+  // like a new Firefox version would
+  commit: commit_upstream,
+  read: read_engine_file,
+  write: write_engine_file,
+} = scratch_repo(ENGINE_DIR);
 
 const FILE = "toolkit/example.js";
 const ORIGINAL = lines("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten");
@@ -168,30 +177,6 @@ async function patch(): Promise<string[]> {
   return ctx.errors;
 }
 
-async function git(...args: string[]): Promise<string> {
-  const result = await execa("git", [
-    "-c",
-    "user.name=glide",
-    "-c",
-    "user.email=glide@example.com",
-    "-c",
-    "commit.gpgsign=false",
-    ...args,
-  ], { cwd: ENGINE_DIR, stripFinalNewline: false });
-  return result.stdout.trimEnd();
-}
-
-/**
- * Commit the given files to the engine, like a new Firefox version would.
- */
-async function commit_upstream(files: Record<string, string>) {
-  for (const [file, contents] of Object.entries(files)) {
-    await write_engine_file(file, contents);
-  }
-  await git("add", "--all");
-  await git("commit", "--quiet", "--message", "upstream");
-}
-
 /**
  * Leave just the engine files, like extracting a Firefox source tarball would.
  */
@@ -216,13 +201,4 @@ async function create_patch(file: string, contents: string): Promise<string> {
   await fs.mkdir(Path.dirname(patch_path), { recursive: true });
   await fs.writeFile(patch_path, diff);
   return patch_path;
-}
-
-async function read_engine_file(file: string): Promise<string> {
-  return await fs.readFile(Path.join(ENGINE_DIR, file), "utf8");
-}
-
-async function write_engine_file(file: string, contents: string) {
-  await fs.mkdir(Path.dirname(Path.join(ENGINE_DIR, file)), { recursive: true });
-  await fs.writeFile(Path.join(ENGINE_DIR, file), contents);
 }
