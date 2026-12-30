@@ -102,16 +102,23 @@ add_task(async function test_F_opens_new_tab() {
 });
 
 add_task(async function test_partial_hint_filtering() {
+  await reload_config(function _() {
+    glide.o.hint_chars = "ab";
+  });
+
   await BrowserTestUtils.withNewTab(FILE, async _ => {
     await keys("f");
-    await wait_for_hints();
-    const initial_count = get_hints().length;
+    const hints = await wait_for_hints();
 
     await keys("a");
-    const filtered_hints = get_hints().length;
+    is(glide.ctx.mode, "hint", "Typing part of a label should not exit hint mode");
 
-    Assert.lessOrEqual(filtered_hints, initial_count, "Typing should filter hints");
-    Assert.greaterOrEqual(filtered_hints, 0, "Should have some hints remaining or none if no matches");
+    const visible_hints = hints.filter(hint => hint.style.display !== "none");
+    Assert.less(visible_hints.length, hints.length, "Typing should filter hints");
+    Assert.greater(visible_hints.length, 0, "Hints that start with the typed character should still be shown");
+
+    await keys("<esc>");
+    await wait_for_mode("normal");
   });
 });
 
