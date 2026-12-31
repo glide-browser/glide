@@ -9,16 +9,35 @@ import type { Sandbox } from "../base/content/sandbox.mts";
 import type { ToDeserialisedIPCFunction } from "../base/content/utils/ipc.mts";
 import type { ParentMessages, ParentQueries } from "./GlideHandlerParent.sys.mjs";
 
-const hinting = ChromeUtils.importESModule("chrome://glide/content/hinting.mjs");
-const motions = ChromeUtils.importESModule("chrome://glide/content/motions.mjs");
-const MozUtils = ChromeUtils.importESModule("chrome://glide/content/utils/moz.mjs");
 const { GLIDE_COMMANDLINE_INPUT_ANONID } = ChromeUtils.importESModule("chrome://glide/content/browser-constants.mjs");
-const IPC = ChromeUtils.importESModule("chrome://glide/content/utils/ipc.mjs");
 const DOM = ChromeUtils.importESModule("chrome://glide/content/utils/dom.mjs");
 const { assert_never, assert_present } = ChromeUtils.importESModule("chrome://glide/content/utils/guards.mjs");
-const { parse_command_args } = ChromeUtils.importESModule("chrome://glide/content/browser-excmds.mjs");
 const { redefine_getter } = ChromeUtils.importESModule("chrome://glide/content/utils/objects.mjs");
-const { create_sandbox } = ChromeUtils.importESModule("chrome://glide/content/sandbox.mjs");
+
+/**
+ * This file is loaded in every content process, so modules that most pages never need, e.g. because no hints are shown
+ * in them, are only loaded when they're first used.
+ */
+const lazy = {
+  get args() {
+    return ChromeUtils.importESModule("chrome://glide/content/utils/args.mjs");
+  },
+  get hinting() {
+    return ChromeUtils.importESModule("chrome://glide/content/hinting.mjs");
+  },
+  get ipc() {
+    return ChromeUtils.importESModule("chrome://glide/content/utils/ipc.mjs");
+  },
+  get motions() {
+    return ChromeUtils.importESModule("chrome://glide/content/motions.mjs");
+  },
+  get moz() {
+    return ChromeUtils.importESModule("chrome://glide/content/utils/moz.mjs");
+  },
+  get sandbox() {
+    return ChromeUtils.importESModule("chrome://glide/content/sandbox.mjs");
+  },
+};
 
 export interface ChildMessages {
   "Glide::ResolvedHints": {
@@ -133,7 +152,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
 
             editor.selection.collapse(editor.selection.focusNode, editor.selection.focusOffset);
             if (needs_forward_adjust) {
-              motions.forward_char(editor, false);
+              lazy.motions.forward_char(editor, false);
             }
           }
         }
@@ -150,7 +169,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
       }
       case "Glide::ReplaceChar": {
         const editor = this.#expect_editor("replace char");
-        motions.back_char(editor, false);
+        lazy.motions.back_char(editor, false);
         editor.deleteSelection(/* action */ editor.eNext!, /* stripWrappers */ editor.eStrip!);
         editor.insertText(message.data.character);
         break;
@@ -229,7 +248,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
       case "Glide::Hint": {
         this.#start_hints({
           ...message.data,
-          action: IPC.maybe_deserialise_glidefunction(this.sandbox, message.data.action),
+          action: lazy.ipc.maybe_deserialise_glidefunction(this.sandbox, message.data.action),
         });
         break;
       }
@@ -398,7 +417,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
           break;
         }
 
-        MozUtils.copy_to_clipboard(this.contentWindow!, selection);
+        lazy.moz.copy_to_clipboard(this.contentWindow!, selection);
         break;
       }
 
@@ -417,7 +436,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
           throw new Error(`Could not find a hint with ID: ${message.data.id}`);
         }
 
-        const action = IPC.deserialise_glidefunction(this.sandbox, message.data.action);
+        const action = lazy.ipc.deserialise_glidefunction(this.sandbox, message.data.action);
         this._log.debug("activating hint on", hint.element, "with", action);
         return await action(hint.element);
       }
@@ -427,7 +446,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
           throw new Error("There are no active hints");
         }
 
-        const callback = IPC.deserialise_glidefunction(this.sandbox, message.data.callback);
+        const callback = lazy.ipc.deserialise_glidefunction(this.sandbox, message.data.callback);
         this._log.debug("executing hint callback", callback, "with hints", this.#active_hints);
 
         const results = await Promise.all(this.#active_hints.map((hint, index) => callback(hint.element, index)));
@@ -447,7 +466,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
     return redefine_getter(
       this,
       "sandbox",
-      create_sandbox({
+      lazy.sandbox.create_sandbox({
         // TODO: figure out a safer strategy for creating this content sandbox.
         document: this.document as MirroredDocument,
         window: this.contentWindow as HiddenWindow,
@@ -473,6 +492,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
         break;
       }
       case "execute_motion": {
+        const { motions } = lazy;
         const operator = props.operator ?? this.state?.operator;
         if (!operator) {
           throw new Error("cannot execute motion, no operator defined");
@@ -519,7 +539,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
       case "motion": {
         const {
           args: { keyseq },
-        } = parse_command_args(props.command, props.args);
+        } = lazy.args.parse_excmd_args(props.command, props.args);
 
         if (this.#motion_is_repeatable(keyseq)) {
           this.#record_repeatable_command(props);
@@ -530,6 +550,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
           break;
         }
 
+        const { motions } = lazy;
         const editor = this.#expect_editor(keyseq);
         switch (keyseq) {
           case "w": {
@@ -670,7 +691,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
       case "focusinput": {
         const {
           args: { filter },
-        } = parse_command_args(props.command, props.args);
+        } = lazy.args.parse_excmd_args(props.command, props.args);
 
         switch (filter) {
           case "last": {
@@ -746,7 +767,7 @@ export class GlideHandlerChild extends JSWindowActorChild<
 
       actor.#is_scrolling = false;
 
-      const hints = hinting.content.resolve_hints(actor.document!, props);
+      const hints = lazy.hinting.content.resolve_hints(actor.document!, props);
       actor.#active_hints = hints;
 
       actor.send_async_message("Glide::ResolvedHints", {

@@ -3,7 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import type { ArgumentSchema, ArgumentsSchema, ParsedArgs } from "../browser-excmds-registry.mts";
+import type { ArgumentSchema, ArgumentsSchema, GlideExcmdInfo, ParsedArgs } from "../browser-excmds-registry.mts";
 
 const { is_present, assert_never } = ChromeUtils.importESModule("chrome://glide/content/utils/guards.mjs");
 const { human_join } = ChromeUtils.importESModule("chrome://glide/content/utils/arrays.mjs");
@@ -260,4 +260,45 @@ function parse_arg_type(
     default:
       throw assert_never(schema.type);
   }
+}
+
+export function extract_command_name(command: string): string {
+  const name_index = command.indexOf(" ");
+  return name_index !== -1 ? command.slice(0, name_index) : command;
+}
+
+/**
+ * Return the given command string without the content preceding the first whitespace.
+ *
+ * e.g. `hint --action=foo` -> `--action=foo`
+ */
+export function extract_command_args(command: string): string {
+  const name_index = command.indexOf(" ");
+  if (name_index === -1) {
+    return "";
+  }
+
+  return command.slice(name_index + 1);
+}
+
+/**
+ * Parse a command and throws an error if the given args are not valid.
+ */
+export function parse_excmd_args<Cmd extends GlideExcmdInfo>(
+  meta: Cmd,
+  command: string,
+): Cmd["args_schema"] extends Record<string, any> ? Extract<ParseResult<Cmd["args_schema"]>, { valid: true }>
+  : null
+{
+  if (!meta.args_schema) {
+    return null as any;
+  }
+
+  const args = extract_command_args(command);
+  const parse_result = parse_command_args({ schema: meta.args_schema, args });
+  if (!parse_result.valid) {
+    // TODO(glide-notify)
+    throw new Error(`Couldn't parse command arguments due to ${JSON.stringify(parse_result.errors)}`);
+  }
+  return parse_result as any;
 }

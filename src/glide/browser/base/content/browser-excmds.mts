@@ -21,6 +21,7 @@ const Keys = ChromeUtils.importESModule("chrome://glide/content/utils/keys.mjs",
 const { assert_never } = ChromeUtils.importESModule("chrome://glide/content/utils/guards.mjs");
 const { GLIDE_EXCOMMANDS_MAP } = ChromeUtils.importESModule("chrome://glide/content/browser-excmds-registry.mjs");
 const Args = ChromeUtils.importESModule("chrome://glide/content/utils/args.mjs");
+const { extract_command_args, extract_command_name, parse_excmd_args } = Args;
 const DOM = ChromeUtils.importESModule("chrome://glide/content/utils/dom.mjs", { global: "current" });
 const IPC = ChromeUtils.importESModule("chrome://glide/content/utils/ipc.mjs");
 const { tab_id_to_firefox } = ChromeUtils.importESModule("chrome://glide/content/browser-api.mjs", {
@@ -70,7 +71,7 @@ class GlideExcmdsClass {
   ): Cmd["args_schema"] extends Record<string, any> ? Extract<ParseResult<Cmd["args_schema"]>, { valid: true }>
     : null
   {
-    return parse_command_args(meta, command);
+    return parse_excmd_args(meta, command);
   }
 
   async #execute_function_command(
@@ -998,47 +999,6 @@ class GlideExcmdsClass {
     actor.send_async_message("Glide::ExecuteContentCommand", opts);
     GlideBrowser._log.debug("sent execute command with", opts);
   }
-}
-
-export function extract_command_name(command: string): string {
-  const name_index = command.indexOf(" ");
-  return name_index !== -1 ? command.slice(0, name_index) : command;
-}
-
-/**
- * Return the given command string without the content preceding the first whitespace.
- *
- * e.g. `hint --action=foo` -> `--action=foo`
- */
-export function extract_command_args(command: string): string {
-  const name_index = command.indexOf(" ");
-  if (name_index === -1) {
-    return "";
-  }
-
-  return command.slice(name_index + 1);
-}
-
-/**
- * Parse a command and throws an error if the given args are not valid.
- */
-export function parse_command_args<Cmd extends GlideExcmdInfo>(
-  meta: Cmd,
-  command: string,
-): Cmd["args_schema"] extends Record<string, any> ? Extract<ParseResult<Cmd["args_schema"]>, { valid: true }>
-  : null
-{
-  if (!meta.args_schema) {
-    return null as any;
-  }
-
-  const args = extract_command_args(command);
-  const parse_result = Args.parse_command_args({ schema: meta.args_schema, args });
-  if (!parse_result.valid) {
-    // TODO(glide-notify)
-    throw new Error(`Couldn't parse command arguments due to ${JSON.stringify(parse_result.errors)}`);
-  }
-  return parse_result as any;
 }
 
 export function get_command_info(

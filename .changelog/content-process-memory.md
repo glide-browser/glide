@@ -1,0 +1,1 @@
+- Reduced the memory usage of every web page's process by about 15MB
