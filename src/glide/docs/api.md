@@ -187,6 +187,8 @@ white-space: nowrap;
 [`glide.KeymapCallback`](#glide.KeymapCallback)\
 [`glide.KeymapContentCallback`](#glide.KeymapContentCallback)\
 [`glide.KeymapCallbackProps`](#glide.KeymapCallbackProps)\
+[`glide.ContentFunction`](#glide.ContentFunction)\
+[`glide.ModeConfig`](#glide.ModeConfig)\
 [`glide.HintLabelGenerator`](#glide.HintLabelGenerator)\
 [`glide.HintLabelGeneratorProps`](#glide.HintLabelGeneratorProps)\
 [`glide.HintPicker`](#glide.HintPicker)\
@@ -203,6 +205,8 @@ white-space: nowrap;
 [`glide.KeymapDeleteOpts`](#glide.KeymapDeleteOpts)\
 [`glide.CommandLineShowOpts`](#glide.CommandLineShowOpts)\
 [`glide.CommandLineCustomOption`](#glide.CommandLineCustomOption)\
+[`glide.ParentMessenger`](#glide.ParentMessenger)\
+[`glide.ContentMessenger`](#glide.ContentMessenger)\
 [`glide.FileInfo`](#glide.FileInfo)\
 [`DOM.create_element()`](#DOM.create_element)\
 [`DOM.listeners`](#DOM.listeners)\
@@ -1615,6 +1619,25 @@ glide.ContentFunction<() => void>;
 tab_id: number;
 ```
 
+## • `glide.ContentFunction<F>` {% id="glide.ContentFunction" %}
+
+Represents a function that will be executed in the content process.
+
+```typescript {% highlight_prefix="type x = {" %}
+$brand: "$glide.content.fn";
+fn: F;
+name: string;
+```
+
+## • `glide.ModeConfig` {% id="glide.ModeConfig" %}
+
+The config a mode was registered with, see {% link href="#glide.modes.register" class="go-to-def" %} `ts:glide.modes.register`{% /link %}.
+
+```typescript {% highlight_prefix="type x = {" %}
+caret: "block" | "line" | "underline";
+switch_mode_on_focus?: boolean;
+```
+
 ## • `glide.HintLabelGenerator` {% id="glide.HintLabelGenerator" %}
 
 ```typescript {% highlight_prefix="type x = " %}
@@ -1894,6 +1917,36 @@ execute(props: {
     input: string;
 }): void;
 ````
+
+## • `glide.ParentMessenger<Messages>` {% id="glide.ParentMessenger" %}
+
+```typescript {% highlight_prefix="type x = {" %}
+content: {
+    /**
+     * The given callback is executed in the content process and is given a
+     * {@link glide.ContentMessenger} as the first argument.
+     *
+     * **note**: unlike {@link glide.content.execute} the callback cannot be passed custom arguments
+     */
+    execute: (callback: (messenger: glide.ContentMessenger<Messages>) => void, opts: {
+        /**
+         * The ID of the tab into which to inject.
+         *
+         * Or the tab object as returned by {@link glide.tabs.active}.
+         */
+        tab_id: number | glide.TabWithID;
+    }) => void;
+};
+```
+
+## • `glide.ContentMessenger<Messages>` {% id="glide.ContentMessenger" %}
+
+```typescript {% highlight_prefix="type x = {" %}
+/**
+ * Send a message to the receiver in the parent process.
+ */
+send<MessageName extends keyof Messages>(name: MessageName): void;
+```
 
 ## • `glide.FileInfo` {% id="glide.FileInfo" %}
 
