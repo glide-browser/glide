@@ -1,0 +1,1 @@
+- Fixed some links to types in the [API reference](api.md) going nowhere
