@@ -87,10 +87,12 @@ export async function markdown_to_html(
   highlighter: Highlighter,
   props: { nested_count: number; relative_dist_path: string },
 ): Promise<string> {
-  const code_options = { include_go_to_def: props.relative_dist_path.endsWith("api.html") } as const satisfies Partial<
-    CodeHighlightOptions
-  >;
   const ast = Markdoc.parse(tokenizer.tokenize(source), { slots: true });
+  const code_options = {
+    go_to_def_ids: props.relative_dist_path.endsWith("api.html")
+      ? new Set([...ast.walk()].map((node) => node.attributes["id"]).filter((id) => id !== undefined))
+      : undefined,
+  } satisfies Partial<CodeHighlightOptions>;
 
   const state = new RenderState(source.split("\n"), highlighter, code_options);
 
@@ -295,12 +297,12 @@ class RenderState {
   themes: Record<string, ThemeRegistrationResolved>;
   inline_themes: Record<string, ThemeRegistrationResolved>;
   language_themes: Partial<Record<string, Record<string, ThemeRegistrationResolved>>>;
-  code_options: Partial<CodeHighlightOptions> & { include_go_to_def: {} };
+  code_options: Pick<CodeHighlightOptions, "go_to_def_ids">;
 
   constructor(
     lines: string[],
     highlighter: Highlighter,
-    code_options: Partial<CodeHighlightOptions> & { include_go_to_def: {} },
+    code_options: Pick<CodeHighlightOptions, "go_to_def_ids">,
   ) {
     this.lines = lines;
     this.styles = [];
@@ -600,7 +602,7 @@ class RenderState {
 
               // in some cases we add a clickable anchor to the right of the heading instead of the heading
               // itself as the heading may contain anchor, and nesting anchors inside anchors is invalid
-              ...(this.code_options.include_go_to_def
+              ...(this.code_options.go_to_def_ids
                 ? [
                   " ",
                   new Markdoc.Tag("a", { href: `#${id}`, class: "heading-anchor" }, ["#"]),
@@ -608,7 +610,7 @@ class RenderState {
                 : []),
             ]);
 
-            if (this.code_options.include_go_to_def) {
+            if (this.code_options.go_to_def_ids) {
               return Heading;
             }
 
@@ -974,7 +976,12 @@ function copy_to_clipboard_button() {
 }
 
 type CodeHighlightOptions = CodeToHastOptions & {
-  include_go_to_def: boolean | undefined;
+  /**
+   * The IDs of the sections on the page that references to types, e.g. `glide.HintLocation`, can link to.
+   *
+   * If not given, then references are never turned into links.
+   */
+  go_to_def_ids: Set<string> | undefined;
   config: MarkdocConfig | undefined;
 };
 
@@ -983,16 +990,21 @@ export function code_to_html(
   code: string,
   options: CodeHighlightOptions,
 ): string {
-  if (options.include_go_to_def) {
-    for (const match of code.matchAll(/(.*)(: |<|\[)(glide\.[^<>\][]*)(>)?/g)) {
-      var [_, __, ___, ref] = match;
-      ref = assert_present(ref);
+  const { go_to_def_ids } = options;
+  if (go_to_def_ids) {
+    for (const match of code.matchAll(/.*(?:: |<|\[)(glide\.[\w.]+)/g)) {
+      const ref = assert_present(match[1]);
+      const href = API_REF_TO_HREF_MAP[ref] ?? ref;
+      if (!go_to_def_ids.has(href)) {
+        // not every type has its own section, e.g. `@docs-skip`
+        continue;
+      }
 
       options = { ...options };
       options.transformers ??= [];
       options.transformers.push(make_heading_property_ref_transformer({
         ref,
-        href: API_REF_TO_HREF_MAP[ref] ?? ref,
+        href,
       }));
     }
   }
