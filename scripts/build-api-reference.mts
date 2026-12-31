@@ -256,6 +256,23 @@ function* traverse(
     return;
   }
 
+  // export interface ModeConfig { ... }
+  //
+  // note: global interfaces, e.g. `GlideModes`, are not supported yet
+  if (Node.isInterfaceDeclaration(node) && parents.length) {
+    const QualifiedName = [...parents.map(({ name }) => name), node.getName()].join(".");
+    const type_params = node.getTypeParameters().map((param) => param.getName()).join(", ");
+
+    yield* Header(type_params ? `${QualifiedName}<${type_params}>` : QualifiedName, {
+      parents,
+      id: QualifiedName,
+      kind: "type",
+    });
+    yield* Docs(node.getJsDocs()[0]);
+    yield* Members(node.getMembers());
+    return;
+  }
+
   // export type RGBString = ...
   if (Node.isTypeAliasDeclaration(node)) {
     const Name = node.getName();
@@ -278,18 +295,12 @@ function* traverse(
       yield* Docs(node.getJsDocs()[0]);
 
       if (Node.isTypeLiteral(body)) {
-        yield "\n```typescript {% highlight_prefix=\"type x = {\" %}\n";
-
-        // expand properties / methods for type literals like `glide.Process` to avoid
-        // incessant indentation and redundant surrounding `{}`
-        for (const child of body.getChildSyntaxListOrThrow().getChildren()) {
-          yield child.print() + "\n";
-        }
+        yield* Members(body.getChildSyntaxListOrThrow().getChildren());
       } else {
         yield "\n```typescript {% highlight_prefix=\"type x = \" %}\n";
         yield body.print();
+        yield "\n```";
       }
-      yield "\n```";
     } else {
       console.warn(`no body for ${Name}`);
     }
@@ -314,6 +325,18 @@ function* Header(
   const HeaderHash = Array(parents.length + 2).join("#");
 
   yield `\n${HeaderHash} ${Bullet}\`${Code}\` {% ${Words([`id="${id}"`, attrs])} %}\n`;
+}
+
+/**
+ * Expand properties / methods for types like `glide.Process` to avoid
+ * incessant indentation and redundant surrounding `{}`
+ */
+function* Members(members: Node[]): Generator<TraverseEntry> {
+  yield "\n```typescript {% highlight_prefix=\"type x = {\" %}\n";
+  for (const member of members) {
+    yield member.print() + "\n";
+  }
+  yield "\n```";
 }
 
 interface DocsDirectives {

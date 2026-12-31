@@ -1,0 +1,1 @@
+- Added `glide.ContentFunction`, `glide.ModeConfig`, `glide.ParentMessenger` and `glide.ContentMessenger` to the [API reference](api.md#types)
