@@ -14,6 +14,9 @@
  *
  * These two properties should mean that breaking the sandbox through the DOM APIs is impossible.
  *
+ * The functions that we expose still belong to privileged globals, so their `Function` constructor is reachable, e.g. `ensure.constructor`.
+ * Our patch to `nsContentSecurityUtils::IsEvalAllowed()` makes sure that it can't be used to get those globals.
+ *
  * [1]: https://searchfox.org/firefox-main/rev/d0ff31da7cb418d2d86b0d83fecd7114395e5d46/xpfe/appshell/nsIWindowlessBrowser.idl
  * [2]: https://searchfox.org/firefox-main/rev/d0ff31da7cb418d2d86b0d83fecd7114395e5d46/xpfe/appshell/nsIAppShellService.idl#55
  * [3]: https://github.com/glide-browser/glide/blob/main/src/glide/browser/base/content/document-mirror.mts

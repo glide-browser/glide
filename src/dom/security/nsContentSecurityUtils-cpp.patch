@@ -1,0 +1,17 @@
+diff --git a/dom/security/nsContentSecurityUtils.cpp b/dom/security/nsContentSecurityUtils.cpp
+index 9f8ef395816acb64405e2b53425a266647912716..2613bd7e3edde73552f6e22b162358a7de66a793 100644
+--- a/dom/security/nsContentSecurityUtils.cpp
++++ b/dom/security/nsContentSecurityUtils.cpp
+@@ -716,7 +716,11 @@ bool nsContentSecurityUtils::IsEvalAllowed(JSContext* cx,
+   }
+ 
+   // We permit these two common idioms to get access to the global JS object
+-  if (!aScript.IsEmpty() &&
++  //
++  // glide: but not with the system principal, as the config could then get a
++  // privileged global from any function it has access to, e.g.
++  // `ensure.constructor("return this")()`.
++  if (!aIsSystemPrincipal && !aScript.IsEmpty() &&
+       (aScript == sAllowedEval1 || aScript == sAllowedEval2)) {
+     MOZ_LOG(
+         sCSMLog, LogLevel::Debug,

@@ -1,0 +1,1 @@
+- Fixed the config being able to access Firefox internals, e.g. `Services`, through the `constructor` of functions like `ensure()`

@@ -68,6 +68,42 @@ add_task(async function test_chrome_window_not_accessible() {
   }
 });
 
+add_task(async function test_chrome_globals_not_accessible_through_function_constructors() {
+  await reload_config(function _() {
+    const functions: Record<string, Function> = {
+      ensure,
+      setTimeout,
+      "glide.keymaps.set": glide.keymaps.set,
+      "DOM.create_element": DOM.create_element,
+      "console.log": console.log,
+      FileNotFoundError,
+    };
+    try {
+      ensure(false);
+    } catch (err) {
+      functions["a thrown error"] = (err as Error).constructor;
+    }
+
+    glide.g.sandbox_tests = [];
+    for (const [name, func] of Object.entries(functions)) {
+      for (const source of ["return this", "return globalThis"]) {
+        let success = false;
+        try {
+          (func.constructor as FunctionConstructor)(source)();
+        } catch {
+          success = true;
+        }
+        glide.g.sandbox_tests.push({ message: `\`${source}\` through ${name} should be blocked`, success });
+      }
+    }
+  });
+
+  is(glide.g.sandbox_tests!.length, 14, "every function should be tested");
+  for (const test of glide.g.sandbox_tests!) {
+    ok(test.success, test.message);
+  }
+});
+
 add_task(async function test_config_cannot_pollute_browser_prototypes() {
   const original_object_to_string = Object.prototype.toString;
   const original_array_push = Array.prototype.push;
