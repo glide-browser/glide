@@ -996,7 +996,7 @@ class GlideExcmdsClass {
       sequence: props.sequence,
     };
     actor.send_async_message("Glide::ExecuteContentCommand", opts);
-    console.log("sent execute command with", opts);
+    GlideBrowser._log.debug("sent execute command with", opts);
   }
 }
 
