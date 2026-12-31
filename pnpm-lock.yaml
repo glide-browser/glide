@@ -9,7 +9,8 @@ overrides:
   js-yaml: '>=4.3.2 <5'
   brace-expansion@1: '>=1.1.16 <2'
   brace-expansion@5: '>=5.0.7 <6'
-  minimatch@9: '>=11.0.10 <12'
+  minimatch@9: '>=11.0.25 <12'
+  minimatch@11: '>=11.0.25 <12'
   eslint-plugin-mozilla>htmlparser2: ^12.0.0
 
 importers:
@@ -427,8 +428,8 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+  '@isaacs/nonrecursive-glob-match@1.1.13':
+    resolution: {integrity: sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==}
 
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
@@ -1877,8 +1878,8 @@ packages:
   micromark-util-types@2.0.2:
     resolution: {integrity: sha512-Yw0ECSpJoViF1qTU4DC6NwtC4aWGt1EkzaQB8KPPyCRR8z9TWeV0HbEFGTO+ZY1wB22zmxnJqhPyTpOVCpeHTA==}
 
-  minimatch@11.0.13:
-    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
+  minimatch@11.0.28:
+    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -2707,7 +2708,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+  '@isaacs/nonrecursive-glob-match@1.1.13': {}
 
   '@jridgewell/resolve-uri@3.1.2': {}
 
@@ -2941,7 +2942,7 @@ snapshots:
 
   '@ts-morph/common@0.29.1':
     dependencies:
-      minimatch: 11.0.13
+      minimatch: 11.0.28
       path-browserify: 1.0.1
       tinyglobby: 0.2.17
 
@@ -3535,7 +3536,7 @@ snapshots:
       get-tsconfig: 4.13.0
       globals: 15.15.0
       ignore: 5.3.2
-      minimatch: 11.0.13
+      minimatch: 11.0.28
       semver: 7.8.6
 
   eslint-plugin-no-unsanitized@4.1.4(eslint@9.38.0):
@@ -4116,9 +4117,9 @@ snapshots:
 
   micromark-util-types@2.0.2: {}
 
-  minimatch@11.0.13:
+  minimatch@11.0.28:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
+      '@isaacs/nonrecursive-glob-match': 1.1.13
       brace-expansion: 5.0.12
 
   minimatch@3.1.5:
