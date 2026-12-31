@@ -1,0 +1,1 @@
+- Fixed `browser.*.removeListener()` often not actually removing the listener

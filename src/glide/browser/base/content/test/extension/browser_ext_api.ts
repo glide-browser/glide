@@ -15,6 +15,8 @@ declare global {
   interface GlideGlobals {
     /** set this at the end of a config-defined function to verify it was invoked */
     test_checked?: boolean;
+
+    pinned_calls?: string[];
   }
 }
 
@@ -885,3 +887,42 @@ add_task(async function test_sidebarAction_api() {
     // The assertions are in the config
   });
 }).skip();
+
+add_task(async function test_removeListener() {
+  await reload_config(function _() {
+    glide.g.pinned_calls = [];
+
+    const first = () => {
+      glide.g.pinned_calls!.push("first");
+    };
+    const second = () => {
+      glide.g.pinned_calls!.push("second");
+    };
+
+    glide.autocmds.create("ConfigLoaded", () => {
+      browser.tabs.onUpdated.addListener(first, { properties: ["pinned"] });
+      browser.tabs.onUpdated.addListener(second, { properties: ["pinned"] });
+      glide.g.test_checked = true;
+    });
+
+    glide.excmds.create({ name: "remove_first_listener" }, () => {
+      browser.tabs.onUpdated.removeListener(first);
+    });
+  });
+  await until(() => glide.g.test_checked);
+
+  const tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, "about:blank");
+  gBrowser.pinTab(tab);
+  await waiter(() => glide.g.pinned_calls).isjson(["first", "second"], "listeners should be called in order");
+
+  // Firefox loads an API when it's first called, which must not affect the listeners that already exist
+  await glide.tabs.active();
+  await glide.excmds.execute("remove_first_listener" as any);
+
+  // the second listener is always called last, so by then the first one would've been called if it was still registered
+  glide.g.pinned_calls = [];
+  gBrowser.unpinTab(tab);
+  await waiter(() => glide.g.pinned_calls).isjson(["second"], "a removed listener should not be called");
+
+  BrowserTestUtils.removeTab(tab);
+});

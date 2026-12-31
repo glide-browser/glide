@@ -522,7 +522,6 @@ class GlideBrowserClass {
       }
 
       // TODO(glide): only do this if we need to
-      redefine_getter(this, "browser_parent_api", this.#create_browser_parent_api());
       redefine_getter(this, "browser_proxy_api", this.#create_browser_proxy_api());
     }
 
@@ -1000,69 +999,6 @@ class GlideBrowserClass {
   }
 
   /**
-   * Returns a `browser`-like API object that can be called directly in the
-   * main thread.
-   *
-   * Note this is very different from the `browser` variable exposed in
-   * the config as that is a Proxy that sends the request to the web
-   * extension process. Additionally the API exposed here is subtly
-   * different.
-   *
-   * Attempting to use things like `.tabs.create()` will *NOT* work as expected.
-   */
-  get browser_parent_api() {
-    return redefine_getter(this, "browser_parent_api", this.#create_browser_parent_api());
-  }
-
-  #create_browser_parent_api(): typeof browser {
-    const extension = this.extension;
-    const browser = extension.backgroundContext?.apiObj;
-    if (!browser) {
-      // TODO(glide): define an easy way to register a listener for when
-      //              this would be possible and recommend it here.
-      throw new Error(
-        "Tried to access `browser` too early in startup. You should wrap this call in a resource://glide-docs/autocmds.html#configloaded autocmd",
-      );
-    }
-
-    // TODO(glide): some APIs need special casing
-    const known_bad = new Set([
-      "action",
-      "browserAction",
-      "commands",
-      "contextMenus",
-      "pageAction",
-      "urlOverrides",
-      "trial",
-    ]);
-
-    // note: I'm not *exactly* sure why but the `.apiObj` object doesn't
-    //       contain all of the extension APIs. I assume it's just because
-    //       they should only be accessed from the extension process, so there's
-    //       normally no need to define them in the main thread.
-
-    const apis = (
-      [...extension.apiManager.modulePaths.children.keys()] as string[]
-    ).filter(api => !known_bad.has(api));
-
-    for (const api of apis) {
-      const api_name = api === "menus" ? "menusInternal" : api;
-      try {
-        Object.assign(
-          browser,
-          extension.apiManager
-            .getAPI(api_name, extension)!
-            .getAPI(extension.backgroundContext),
-        );
-      } catch (err) {
-        console.error(`could not load '${api}' extension due to:`, err);
-      }
-    }
-
-    return browser;
-  }
-
-  /**
    * Defines a Proxy that forwards `browser.` method calls to either:
    *
    * 1. The extension process
@@ -1111,16 +1047,22 @@ class GlideBrowserClass {
             // early on in startup we are, so register a startup listener instead if we haven't
             // finished startup yet.
             GlideBrowser.on_startup(() => {
-              let method = GlideBrowser.browser_parent_api;
-              for (const prop of previous_chain) {
-                method = method[prop];
-                if (method == null) {
-                  throw new Error(
-                    `Could not resolve \`browser\` property at path \`${previous_chain.join(".")}\` - \`${
-                      String(prop)
-                    }\` was not defined`,
-                  );
-                }
+              const context = GlideBrowser.extension.backgroundContext;
+              if (!context) {
+                // TODO(glide): define an easy way to register a listener for when
+                //              this would be possible and recommend it here.
+                throw new Error(
+                  "Tried to access `browser` too early in startup. You should wrap this call in a resource://glide-docs/autocmds.html#configloaded autocmd",
+                );
+              }
+
+              // note: Firefox loads each API when it's first used, we have to go through the same loader, as otherwise
+              //       the API would be loaded twice and the two instances wouldn't know about each other's listeners.
+              const event_path = previous_chain.slice(0, -1).join(".");
+              const event = context.apiCan.findAPIPath(event_path);
+              const method = event?.[previous_chain.at(-1)!];
+              if (!method) {
+                throw new Error(`Could not resolve \`browser\` property at path \`${previous_chain.join(".")}\``);
               }
 
               return method(...args);
