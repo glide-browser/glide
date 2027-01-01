@@ -1,0 +1,67 @@
+# Builds main and keeps the machine as an image, so that test-branch.yml only has to build what a branch changes.
+name: Test image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .depot/workflows/test-image.yml
+      - firefox.json
+      - pnpm-lock.yaml
+      - "configs/**"
+      - "src/**/*.patch"
+      - "src/glide/cpp/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-image-${{ github.ref }}
+  cancel-in-progress: true
+
+# the same as in test-branch.yml, everything would be built again there otherwise
+env:
+  GLIDE_REVISION: ci
+  GLIDE_MOZCONFIG_CONTENT: ac_add_options --disable-debug-symbols
+  MOZ_BUILD_DATE: "20260101000000"
+
+jobs:
+  build:
+    name: Build
+    runs-on: depot-ubuntu-24.04-16
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 python3-pip dos2unix yasm nasm build-essential libgtk2.0-dev libpython3-dev m4 uuid libasound2-dev libcurl4-openssl-dev libdbus-1-dev libdrm-dev libdbus-glib-1-dev libgtk-3-dev libpulse-dev libx11-xcb-dev libxt-dev xvfb lld llvm
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.99
+
+      - name: Bootstrap
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm bootstrap
+          cd engine
+          ./mach --no-interactive bootstrap --application-choice browser --no-system-changes || true
+
+      - name: Build
+        working-directory: engine
+        run: ./mach build
+
+      - uses: depot/snapshot-action@a082cbabd407afdf324a7b4f41889795636f4b24 # v1.2.1
+        with:
+          image: 9c42191sh0.registry.depot.dev/glide-test:latest

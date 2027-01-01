@@ -1,0 +1,74 @@
+# Builds a branch and runs tests on it, for changes that are written somewhere that can't build Glide.
+#
+#   depot ci dispatch --repo glide-browser/glide --workflow test-branch.yml --ref <branch> \
+#     --input tests=glide/browser/base/content/test/hints
+name: Test branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: What to give to `mach test`, everything if it's empty
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-branch-${{ github.ref }}
+  cancel-in-progress: true
+
+# the same as in test-image.yml, everything would be built again otherwise
+env:
+  GLIDE_REVISION: ci
+  GLIDE_MOZCONFIG_CONTENT: ac_add_options --disable-debug-symbols
+  MOZ_BUILD_DATE: "20260101000000"
+
+jobs:
+  test:
+    name: Test
+    runs-on:
+      size: 16x64
+      image: 9c42191sh0.registry.depot.dev/glide-test:latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          clean: false # keeps what's built
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      # This writes all of our files in the engine again. What didn't change gets its old time back, as everything that
+      # depends on it would be built again otherwise.
+      - name: Bootstrap
+        run: |
+          before=$(mktemp -d)
+          cd engine
+          { git ls-files -z --modified --others --exclude-standard; printf 'mozconfig\0'; } |
+            xargs -0 cp --parents --dereference --preserve=timestamps --target-directory="$before" || true
+          cd ..
+
+          pnpm install --frozen-lockfile
+          pnpm bootstrap
+
+          cd engine
+          (cd "$before" && find . -type f) | while read -r file; do
+            if cmp --silent "$before/$file" "$file"; then touch --reference="$before/$file" "$file"; fi
+          done
+
+      - name: Build
+        working-directory: engine
+        run: ./mach build
+
+      - name: Test
+        working-directory: engine
+        env:
+          TESTS: ${{ inputs.tests || 'glide browser/components/gemini' }}
+        run: ./mach test --headless $TESTS
