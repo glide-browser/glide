@@ -97,7 +97,7 @@ add_task(async function test_tabs_functions() {
 
 add_task(async function test_dns() {
   await reload_config(function _() {
-    browser.dns.resolve("example.com").then(r => {
+    browser.dns.resolve("localhost").then(r => {
       glide.g.value = r.addresses;
     });
   });
